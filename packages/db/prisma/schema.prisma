@@ -98,3 +98,20 @@ model BoardSnapshot {
   records   Json
   updatedAt DateTime @updatedAt
 }
+
+// ─── Audit ──────────────────────────────────────────────────────────────────
+
+/// What admins and room owners did (invite, ban, delete a room, reset a password…). Names are copied in,
+/// so an entry still reads right after the user or room is gone. Entries older than 30 days are deleted.
+model AuditLog {
+  id     String   @id @default(cuid())
+  at     DateTime @default(now())
+  /// The username of whoever did it.
+  actor  String
+  /// e.g. "room.delete", "member.ban", "user.suspend"
+  action String
+  /// What it was done to, as people read it: `@guest in "Japan Cup"`.
+  target String
+
+  @@index([at])
+}

@@ -28,6 +28,8 @@ export default defineConfig({
       REDIS_URL: process.env.E2E_REDIS_URL ?? "redis://localhost:6379",
       PORT: String(PORT),
       HOST: "127.0.0.1",
+      // The built-in admin for admin.spec.ts; a test-only password.
+      ADMIN_PASSWORD: "e2e-admin-pass",
     },
   },
 });
