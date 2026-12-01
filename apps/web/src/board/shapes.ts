@@ -1,3 +1,4 @@
+import { CourseShapeUtil } from "./course";
 import { ArrowShapeUtil, atom, DrawShapeUtil, type Editor, GeoShapeUtil, LineShapeUtil, TextShapeUtil, type TLShape } from "tldraw";
 
 /**
@@ -27,6 +28,7 @@ export const boardShapeUtils = [
   LineShapeUtil.configure(custom),
   ArrowShapeUtil.configure(custom),
   TextShapeUtil.configure(custom),
+  CourseShapeUtil,
 ];
 
 /** The colours the next drawn shape gets (the style panel with nothing selected). */

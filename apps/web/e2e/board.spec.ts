@@ -94,3 +94,52 @@ test("the style panel colours, locks and orders shapes, and others see the colou
   await unlock.click();
   await expect(unlock).toHaveCount(0);
 });
+
+test("a course goes on the page from a race preset, and turning the board turns it for everyone", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "the desktop run covers the course bar");
+  const owner = await newUser(browser);
+  const guest = await newUser(browser);
+  const roomId = await createRoom(owner.page, "Course");
+  await owner.page.request.post(`/api/rooms/${roomId}/members`, { data: { username: guest.username } });
+  await guest.page.goto(`/rooms/${roomId}`);
+  await boardReady(owner.page);
+  await boardReady(guest.page);
+
+  await owner.page.getByRole("button", { name: "เลือกสนาม" }).click();
+  const picker = owner.page.getByRole("form", { name: "เลือกสนาม" });
+  await picker.getByLabel("เรซ G1 / JpnI (ไม่บังคับ)").selectOption("Japan Cup");
+  await expect(picker.getByLabel("ระยะ (เมตร)")).toHaveValue("2400");
+  await picker.getByRole("button", { name: "วางสนาม" }).click();
+  for (const page of [owner.page, guest.page]) {
+    await expect(page.locator(".tl-shape").getByText("ปล่อยตัว 2400")).toBeAttached();
+    await expect(page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." })).toBeVisible();
+  }
+  await expect(owner.page.getByRole("button", { name: /ปลดล็อกทั้งหมด/ })).toHaveCount(0); // the course is not "locked by someone"
+
+  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
+  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
+  await guest.page.getByRole("button", { name: "ตั้งตรง (30°)" }).click();
+  await expect(owner.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
+
+  // Shift + Space, then drag: turn freely round the middle of the course.
+  const box = (await owner.page.getByTestId("board").boundingBox())!;
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+  await owner.page.mouse.move(cx + 200, cy);
+  await owner.page.keyboard.down("Shift");
+  await owner.page.keyboard.down("Space");
+  await owner.page.mouse.down();
+  await owner.page.mouse.move(cx, cy + 200, { steps: 6 });
+  await owner.page.mouse.up();
+  await owner.page.keyboard.up("Space");
+  await owner.page.keyboard.up("Shift");
+  await expect(guest.page.getByRole("button", { name: /ตั้งตรง \((8\d|9\d)°\)/ })).toBeVisible();
+  await expect(owner.page.locator(".tl-shape")).toHaveCount(1); // the drag drew nothing
+  await owner.page.keyboard.press("ControlOrMeta+z"); // one drag, one undo
+  await expect(guest.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
+
+  await owner.page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." }).click();
+  await picker.getByLabel("สนาม").selectOption("nakayama");
+  await picker.getByLabel("ระยะ (เมตร)").fill("2500");
+  await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
+  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2500 ม." })).toBeVisible();
+});

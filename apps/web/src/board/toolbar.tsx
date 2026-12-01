@@ -16,6 +16,7 @@ import {
   useTranslation,
   useValue,
 } from "tldraw";
+import { CourseBar } from "./course";
 import { isHex, nextColors, type ShapeColors } from "./shapes";
 
 /** Drawing colours: the design system's plus a few for marking up races. No red: red is the G1 badge's. */
@@ -166,7 +167,8 @@ function BoardStylePanel() {
   const next = useValue("next colours", () => nextColors.get(), []);
   const opacity = useValue("opacity", () => editor.getSharedOpacity(), [editor]);
   // Locking deselects a shape and a locked shape can't be clicked, so unlocking happens with nothing selected.
-  const lockedIds = useValue("locked shapes", () => editor.getCurrentPageShapes().filter((s) => s.isLocked).map((s) => s.id), [editor]);
+  // The course stays locked: it is changed from the course bar.
+  const lockedIds = useValue("locked shapes", () => editor.getCurrentPageShapes().filter((s) => s.isLocked && s.type !== "course").map((s) => s.id), [editor]);
   if (readonly || !styles) return null;
 
   const has = selected.length > 0;
@@ -282,6 +284,7 @@ export const boardComponents: TLComponents = {
   Toolbar: BoardToolbar,
   MenuPanel: BoardMenu,
   StylePanel: BoardStylePanel,
+  TopPanel: CourseBar,
   MainMenu: null,
   HelpMenu: null,
   ActionsMenu: null,
