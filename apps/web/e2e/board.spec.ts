@@ -227,19 +227,19 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
   expect(tag.x + tag.width).toBeLessThan(disc.x);
   await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
-  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "32px");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
 
   // Labels off: the names leave the board but stay in the list.
   await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("off");
   await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
 
-  // Turning the board moves the horses with it but keeps them upright.
-  const before = (await owner.page.locator('[data-horse="3"]').boundingBox())!;
+  // Turning the board moves the horses with it but keeps them upright (the shape's transform has no rotation).
+  const transform = () => owner.page.locator('.tl-shape:has([data-horse="3"])').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform));
+  const before = await transform();
   await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
   await expect(guest.page.getByRole("button", { name: "ตั้งตรง (15°)" })).toHaveCount(0); // a viewer has no turn buttons
-  await expect.poll(async () => (await owner.page.locator('[data-horse="3"]').boundingBox())!.x).not.toBe(before.x);
-  const after = (await owner.page.locator('[data-horse="3"]').boundingBox())!;
-  expect(after.width).toBeCloseTo(before.width, 0);
+  await expect.poll(async () => (await transform()).e).not.toBe(before.e);
+  expect((await transform()).b).toBe(0);
 
   // A viewer sees the list but can't change it.
   await guest.page.getByRole("button", { name: "ม้า", exact: true }).click();

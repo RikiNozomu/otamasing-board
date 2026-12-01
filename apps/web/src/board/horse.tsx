@@ -1,7 +1,7 @@
 import { venueByName } from "@board/shared/courses";
 import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberScheme, SCHEME_TH, schemeColors } from "@board/shared/horses";
 import { type ChangeEvent, type CSSProperties, type FormEvent, useState } from "react";
-import { Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
+import { Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
 import { pageCourse, placeCourse, STALL, startGate } from "./course";
 import { FLAGS } from "./flags";
@@ -17,8 +17,8 @@ const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
 export type HorseShape = TLShape<"horse">;
 type HorseProps = HorseShape["props"];
 
-/** Token size in page pixels. */
-const SIZE = 30;
+/** Token size in page pixels: about a horse's width at the board's scale. */
+const SIZE = 18;
 
 export type LabelMode = "on" | "off" | "hover";
 const LABEL_TH: Record<LabelMode, string> = { on: "แสดงตลอด", hover: "เมื่อชี้/เลือก", off: "ซ่อน" };
@@ -27,10 +27,10 @@ export type LabelSide = "right" | "left" | "top" | "bottom";
 const SIDE_TH: Record<LabelSide, string> = { right: "ขวา", left: "ซ้าย", top: "บน", bottom: "ล่าง" };
 /** Where the label sits round the disc. */
 const SIDE_STYLE: Record<LabelSide, { className: string; style: CSSProperties }> = {
-  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: { left: SIZE + 4 } },
-  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: { right: SIZE + 4 } },
-  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { bottom: SIZE + 4 } },
-  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { top: SIZE + 4 } },
+  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: { left: SIZE + 3 } },
+  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: { right: SIZE + 3 } },
+  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { bottom: SIZE + 2 } },
+  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { top: SIZE + 2 } },
 };
 export type HorseSettings = {
   numberScheme: NumberScheme;
@@ -39,7 +39,7 @@ export type HorseSettings = {
   showName: boolean;
   showJockey: boolean;
   showFlags: boolean;
-  /** Label size, 1 = 16 px names. */
+  /** Label size, 1 = 12 px names. */
   labelSize: number;
 };
 const SHOW: [key: "showName" | "showJockey" | "showFlags", label: string][] = [
@@ -98,14 +98,14 @@ function HorseToken({ shape }: { shape: HorseShape }) {
       <div
         data-horse={p.number}
         className="grid place-items-center rounded-full font-display font-bold leading-none"
-        style={{ width: SIZE, height: SIZE, background: c.bg, color: c.fg, border: `3px solid ${c.edge}`, fontSize: 17, boxShadow: "0 1px 3px rgb(0 0 0 / .4)" }}
+        style={{ width: SIZE, height: SIZE, background: c.bg, color: c.fg, border: `2px solid ${c.edge}`, fontSize: 10, boxShadow: "0 1px 2px rgb(0 0 0 / .4)" }}
       >
         {p.number}
       </div>
       {showLabel && (
         <div
           className={`pointer-events-none absolute grid gap-0.5 whitespace-nowrap text-navy ${SIDE_STYLE[settings.side].className}`}
-          style={{ ...SIDE_STYLE[settings.side].style, fontSize: 16 * settings.labelSize, textShadow: OUTLINE }}
+          style={{ ...SIDE_STYLE[settings.side].style, fontSize: 12 * settings.labelSize, textShadow: OUTLINE }}
         >
           {name && (
             <span className="flex items-center gap-[0.25em] font-display text-[1em] leading-tight font-bold">
@@ -197,6 +197,11 @@ export function importRace(editor: Editor, race: CompactRace) {
     },
     { ignoreShapeLock: true },
   );
+  // The course is big and the horses are to scale: show the field.
+  if (runners.length) {
+    const field = Box.Common(pageHorses(editor).map((h) => editor.getShapePageBounds(h.id)!));
+    editor.zoomToBounds(field.expandBy(160), { animation: { duration: 300 } });
+  }
 }
 
 const select = "h-10 w-full border border-band-alt bg-background px-2 text-base text-ink focus:border-royal";
@@ -366,9 +371,11 @@ function HorsePanel() {
     editor.createShape({ type: "horse", x: at.x - SIZE / 2, y: at.y - SIZE / 2, props: { number } });
     setEditing(pageHorses(editor).find((h) => h.props.number === number)!.id);
   }
+  /** Select a horse and bring it, with the horses round it, to a readable size in the middle. */
   function show(h: HorseShape) {
     editor.select(h.id);
-    editor.centerOnPoint(editor.getShapePageBounds(h.id)!.center, { animation: { duration: 300 } });
+    const c = editor.getShapePageBounds(h.id)!.center;
+    editor.zoomToBounds(new Box(c.x - 250, c.y - 160, 500, 320), { animation: { duration: 300 } });
   }
 
   return (

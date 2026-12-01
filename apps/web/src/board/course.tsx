@@ -34,16 +34,20 @@ declare module "tldraw" {
 }
 export type CourseShape = TLShape<"course">;
 
-/** Pixels per metre on the board, and the margin around a venue for labels. */
-const SCALE = 2;
-const MARGIN = 140;
+/**
+ * Pixels per metre on the board: big enough that horse tokens at their real spacing fit across a track. `K` scales
+ * the drawing's lines and labels, which were sized for 2 px/m; the margin around a venue holds the labels.
+ */
+const SCALE = 16;
+const K = SCALE / 2;
+const MARGIN = 140 * K;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
 const BAND: Record<Surface, { color: string; width: number }> = {
   Turf: { color: "#2E9E5B", width: 20 },
   Dirt: { color: "#C8A15A", width: 16 },
 };
-/** Page pixels between two stalls at the gate: the race's track is drawn wide enough for every runner abreast. */
-export const STALL = 34;
+/** Page pixels between two stalls at the gate (1.25 m); the race's track is drawn at least wide enough for every runner abreast. */
+export const STALL = 20;
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
@@ -116,7 +120,7 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
           {t.chute && <path d={svgPath(t.chute.line.map(([x, y]) => px(x, y)))} strokeLinecap="round" />}
         </g>
       ))}
-      <g stroke="#8A8FA8" strokeWidth={1.5} fill="none">
+      <g stroke="#8A8FA8" strokeWidth={1.5 * K} fill="none">
         {venue.outline.map((line, i) => (
           <path key={i} d={svgPath(line.map(([x, y]) => px(x, y)))} />
         ))}
@@ -125,27 +129,27 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
         <>
           <g fill="none" strokeLinejoin="round" strokeLinecap="round">
             {layout.path.map((line, i) => (
-              <path key={`n${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={NAVY} strokeWidth={11} />
+              <path key={`n${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={NAVY} strokeWidth={4 * K} />
             ))}
             {layout.path.map((line, i) => (
-              <path key={`y${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={YELLOW} strokeWidth={6} />
+              <path key={`y${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={YELLOW} strokeWidth={2 * K} />
             ))}
           </g>
           {layout.marks.map(({ remaining, spot }) => (
             <g key={remaining}>
-              {bar(spot, Math.max(9, edge), 3, NAVY)}
-              {label(across(spot, 0).out(edge + 16), String(remaining), 22)}
+              {bar(spot, Math.max(9, edge), 3 * K, NAVY)}
+              {label(across(spot, 0).out(edge + 16), String(remaining), 22 * K)}
             </g>
           ))}
-          {bar(layout.post, Math.max(16, edge + 4), 6, NAVY)}
-          {label(across(layout.post, 0).out(edge + 32), "เส้นชัย", 32)}
-          {bar(layout.start, Math.max(16, edge + 4), 6, NAVY)}
+          {bar(layout.post, Math.max(16, edge + 4), 6 * K, NAVY)}
+          {label(across(layout.post, 0).out(edge + 32), "เส้นชัย", 32 * K)}
+          {bar(layout.start, Math.max(16, edge + 4), 1.5 * K, NAVY)}
           <Arrow from={layout.start} px={px} />
-          {label(across(layout.start, 0).out(edge + 32), `ปล่อยตัว ${shape.props.distance}`, 32)}
+          {label(across(layout.start, 0).out(edge + 32), `ปล่อยตัว ${shape.props.distance}`, 32 * K)}
         </>
       )}
-      {label([MARGIN, MARGIN / 2], courseTitle(shape.props), 44)}
-      <text x={MARGIN} y={frameOf(venue).h - 24} fontSize={14} fontFamily={FONT} fill="#8A8FA8">
+      {label([MARGIN, MARGIN / 2], courseTitle(shape.props), 44 * K)}
+      <text x={MARGIN} y={frameOf(venue).h - 24 * K} fontSize={14 * K} fontFamily={FONT} fill="#8A8FA8">
         © OpenStreetMap contributors
       </text>
     </SVGContainer>
@@ -154,11 +158,11 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
 
 /** An arrow head just after the start, pointing the way the race runs. */
 function Arrow({ from, px }: { from: Spot; px: (x: number, y: number) => [number, number] }) {
-  const tip = px(from.x + from.dx * 30, from.y + from.dy * 30);
-  const base = px(from.x + from.dx * 12, from.y + from.dy * 12);
+  const tip = px(from.x + from.dx * 10, from.y + from.dy * 10);
+  const base = px(from.x + from.dx * 4, from.y + from.dy * 4);
   const [ux, uy] = [tip[0] - base[0], tip[1] - base[1]];
   const pts = [tip, [base[0] - uy * 0.6, base[1] + ux * 0.6], [base[0] + uy * 0.6, base[1] - ux * 0.6]];
-  return <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={NAVY} stroke="#FFFFFF" strokeWidth={2} />;
+  return <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={NAVY} stroke="#FFFFFF" strokeWidth={2 * K} />;
 }
 
 /** The course of the race being planned: a locked background picture at the back of the page. */

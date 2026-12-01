@@ -15,6 +15,9 @@ export function cursorColor(userId: string) {
   return CURSOR_COLORS[h % CURSOR_COLORS.length]!;
 }
 
+/** Zoom far enough out to see a whole course, which is drawn large (16 px/m). */
+const CAMERA = { zoomSteps: [0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8] };
+
 const STATUS_TEXT: Record<Exclude<BoardStatus, "online">, string> = {
   connecting: "กำลังเชื่อมต่อกระดาน…",
   offline: "หลุดการเชื่อมต่อ กำลังต่อใหม่… (แก้ไขไม่ได้ชั่วคราว)",
@@ -49,6 +52,7 @@ export function Board({ roomId, me, onAccess, onKicked }: Props) {
         users={users}
         shapeUtils={boardShapeUtils}
         components={boardComponents}
+        cameraOptions={CAMERA}
         onMount={(editor) => {
           const stopStamp = stampNextColors(editor);
           const stopRotate = rotateByDrag(editor);
