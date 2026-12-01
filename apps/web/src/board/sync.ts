@@ -1,34 +1,40 @@
 import type { BoardRecord, BoardRecords, ClientEvents, ServerEvents } from "@board/shared/board";
 import { io, type Socket } from "socket.io-client";
-import { createPresenceStateDerivation, type Editor, react, type Signal, type TLRecord, type TLUser } from "tldraw";
+import { atom, createPresenceStateDerivation, createUserId, type Editor, InstancePresenceRecordType, type TLPageId, react, type Signal, type TLRecord, type TLUser } from "tldraw";
 import { Pending } from "./pending";
+import { $canFrame } from "./screen";
 
 export type BoardStatus = "connecting" | "online" | "offline";
 
 type Callbacks = {
   onStatus: (s: BoardStatus) => void;
-  onAccess: (canEdit: boolean) => void;
-  onKicked: (reason: "banned" | "deleted") => void;
+  onAccess?: (canEdit: boolean) => void;
+  onKicked: (reason: "banned" | "deleted" | "closed") => void;
   onError: (message: string) => void;
+  /** Presentation view: the room's name and how long an idle cursor stays. */
+  onPresent?: (m: { name?: string; cursorFadeSec: number }) => void;
 };
+/** A member joins a room by its id; the presentation view watches by the presentation link's token. */
+export type BoardTarget = { roomId: string } | { watch: string };
 
 const PRESENCE_EVERY_MS = 50;
 
 /**
  * Keep an editor's board in step with the room over socket.io: send our edits, apply everyone else's,
- * and show their cursors. The board is read-only while offline or when the owner made it view-only.
- * Returns a function that disconnects.
+ * and show their cursors. The board is read-only while offline or when the owner made it view-only, and always
+ * for a presentation viewer, who sends nothing. Returns a function that disconnects.
  */
-export function syncBoard(editor: Editor, roomId: string, $user: Signal<TLUser | null>, cb: Callbacks): () => void {
-  const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ["websocket"] });
+export function syncBoard(editor: Editor, target: BoardTarget, $user: Signal<TLUser | null> | null, cb: Callbacks): () => void {
+  const watching = "watch" in target;
+  const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ["websocket"], auth: watching ? { present: true } : {} });
   const store = editor.store;
   const pending = new Pending();
-  const peers = new Map<string, TLRecord["id"]>(); // socket id → their presence record
+  const peers = new Map<string, { id: TLRecord["id"]; sent: unknown; seen: number }>(); // socket id → their presence
   let joined = false;
   let canEdit = false;
 
   const isDocument = (r: TLRecord) => store.scopedTypes.document.has(r.typeName);
-  const setReadonly = () => editor.updateInstanceState({ isReadonly: !(joined && canEdit) });
+  const setReadonly = () => editor.updateInstanceState({ isReadonly: watching || !(joined && canEdit) });
   const remote = (fn: () => void) => store.mergeRemoteChanges(fn);
 
   function send(put: TLRecord[], remove: string[]) {
@@ -54,26 +60,40 @@ export function syncBoard(editor: Editor, roomId: string, $user: Signal<TLUser |
   }
 
   function dropPeers() {
-    const ids = [...peers.values()].filter((id) => store.has(id));
+    const ids = [...peers.values()].map((p) => p.id).filter((id) => store.has(id));
     peers.clear();
     if (ids.length) remote(() => store.remove(ids));
   }
 
+  /** Their activity time by our clock, so an idle cursor fades on time however far apart the two clocks are. */
   function putPeer(from: string, record: BoardRecord) {
-    peers.set(from, record.id as TLRecord["id"]);
-    remote(() => store.put([record as unknown as TLRecord]));
+    const old = peers.get(from);
+    const sent = record.lastActivityTimestamp;
+    const seen = old && old.sent === sent ? old.seen : Date.now();
+    peers.set(from, { id: record.id as TLRecord["id"], sent, seen });
+    remote(() => store.put([{ ...record, lastActivityTimestamp: seen } as unknown as TLRecord]));
   }
 
   socket.on("connect", () => {
-    socket.emit("join", roomId, (reply) => {
-      if (!reply.ok) return cb.onError(reply.error);
+    const enter = (records: BoardRecords, peerList: { from: string; record: BoardRecord }[]) => {
       joined = true;
-      canEdit = reply.canEdit;
       setReadonly();
-      cb.onAccess(canEdit);
-      load(reply.records);
-      for (const p of reply.peers) putPeer(p.from, p.record);
+      load(records);
+      for (const p of peerList) putPeer(p.from, p.record);
       cb.onStatus("online");
+    };
+    if ("watch" in target)
+      return socket.emit("watch", target.watch, (reply) => {
+        if (!reply.ok) return cb.onError(reply.error);
+        cb.onPresent?.({ name: reply.name, cursorFadeSec: reply.cursorFadeSec });
+        enter(reply.records, reply.peers);
+      });
+    socket.emit("join", target.roomId, (reply) => {
+      if (!reply.ok) return cb.onError(reply.error);
+      canEdit = reply.canEdit;
+      $canFrame.set(reply.canFrame);
+      cb.onAccess?.(canEdit);
+      enter(reply.records, reply.peers);
     });
   });
   socket.on("connect_error", (e) => {
@@ -100,18 +120,21 @@ export function syncBoard(editor: Editor, roomId: string, $user: Signal<TLUser |
   });
   socket.on("reset", (m) => {
     canEdit = m.canEdit;
+    $canFrame.set(m.canFrame);
     setReadonly();
     load(m.records);
   });
   socket.on("access", (m) => {
     canEdit = m.canEdit;
+    $canFrame.set(m.canFrame);
     setReadonly();
-    cb.onAccess(canEdit);
+    cb.onAccess?.(canEdit);
   });
+  socket.on("present", (m) => cb.onPresent?.(m));
   socket.on("kicked", (m) => cb.onKicked(m.reason));
   socket.on("presence", (m) => putPeer(m.from, m.record));
   socket.on("leave", (m) => {
-    const id = peers.get(m.from);
+    const id = peers.get(m.from)?.id;
     peers.delete(m.from);
     if (id && store.has(id)) remote(() => store.remove([id]));
   });
@@ -122,10 +145,11 @@ export function syncBoard(editor: Editor, roomId: string, $user: Signal<TLUser |
     { source: "user", scope: "document" },
   );
 
-  // Our cursor, selection and laser, at most every 50 ms.
-  const $presence = createPresenceStateDerivation($user)(store);
+  // Our cursor, selection and laser, at most every 50 ms. A presentation viewer has none.
+  const $presence = createPresenceStateDerivation($user ?? atom("no user", null))(store);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopPresence = react("send presence", () => {
+    if (watching) return;
     $presence.get();
     timer ??= setTimeout(() => {
       timer = undefined;
@@ -134,11 +158,26 @@ export function syncBoard(editor: Editor, roomId: string, $user: Signal<TLUser |
     }, PRESENCE_EVERY_MS);
   });
 
+  // tldraw only keeps our pointer up to date while someone else is here, but presentation viewers send no
+  // presence. shortcut: a placeholder collaborator on no page stands in for them; drop it if tldraw grows an option.
+  if (!watching)
+    remote(() =>
+      store.put([
+        InstancePresenceRecordType.create({
+          id: InstancePresenceRecordType.createId("viewers"),
+          userId: createUserId("viewers"),
+          userName: "",
+          currentPageId: "page:viewers" as TLPageId,
+        }),
+      ]),
+    );
+
   setReadonly();
   return () => {
     stopListening();
     stopPresence();
     clearTimeout(timer);
+    $canFrame.set(false);
     socket.disconnect();
   };
 }

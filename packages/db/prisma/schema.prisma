@@ -61,6 +61,12 @@ model Room {
   membersCanEdit Boolean      @default(true)
   /// The invite link's secret; null when the owner has turned the link off.
   inviteToken    String?      @unique
+  /// The presentation link's secret: anyone with it watches the board without signing in. Null = presentation off.
+  presentToken   String?      @unique
+  /// Seconds a cursor stays on the presentation after its owner stops moving (3–5).
+  cursorFadeSec  Int          @default(3)
+  /// Members may move and resize the presentation frame too; when false only the owner can.
+  frameEveryone  Boolean      @default(false)
   /// Last change to the board or the room; the room list and the "latest room" fallback sort by it.
   activityAt     DateTime     @default(now())
   createdAt      DateTime     @default(now())

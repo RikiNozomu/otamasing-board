@@ -4,7 +4,7 @@ import { Redis } from "ioredis";
 import { io, type Socket } from "socket.io-client";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { ClientEvents, JoinReply, ServerEvents } from "@board/shared/board";
+import type { ClientEvents, JoinReply, ServerEvents, WatchReply } from "@board/shared/board";
 import { db, startApi, TEST_ENV, wipe } from "../../test/app.js";
 import { BoardStore } from "./board-store.js";
 
@@ -55,12 +55,13 @@ describe("live board", () => {
     return { owner, member, roomId: body.id as string };
   }
 
-  function connect(cookie?: string): Client {
-    const s: Client = io(url, { transports: ["websocket"], extraHeaders: cookie ? { cookie } : {}, reconnection: false, forceNew: true });
+  function connect(cookie?: string, present = false): Client {
+    const s: Client = io(url, { transports: ["websocket"], extraHeaders: cookie ? { cookie } : {}, auth: present ? { present } : {}, reconnection: false, forceNew: true });
     sockets.push(s);
     return s;
   }
   const join = (s: Client, roomId: string) => new Promise<JoinReply>((resolve) => s.emit("join", roomId, resolve));
+  const watch = (s: Client, token: string) => new Promise<WatchReply>((resolve) => s.emit("watch", token, resolve));
   const next = <E extends keyof ServerEvents>(s: Client, event: E) =>
     new Promise<Parameters<ServerEvents[E]>[0]>((resolve) => s.once(event, ((m: Parameters<ServerEvents[E]>[0]) => resolve(m)) as never));
 
@@ -80,7 +81,7 @@ describe("live board", () => {
     const { owner, member, roomId } = await room();
     const a = connect(owner.cookie);
     const b = connect(member.cookie);
-    expect(await join(a, roomId)).toEqual({ ok: true, records: {}, canEdit: true, peers: [] });
+    expect(await join(a, roomId)).toEqual({ ok: true, records: {}, canEdit: true, canFrame: true, peers: [] });
     await join(b, roomId);
 
     const [toA, toB] = [next(a, "diff"), next(b, "diff")];
@@ -135,14 +136,14 @@ describe("live board", () => {
 
     const bad = next(a, "reset");
     a.emit("diff", { seq: 1, put: [{ id: "instance:instance", typeName: "instance" }], remove: [] } as never);
-    expect(await bad).toEqual({ records: {}, canEdit: true });
+    expect(await bad).toEqual({ records: {}, canEdit: true, canFrame: true });
 
     const access = next(b, "access");
     await http(owner.cookie).patch(`/api/rooms/${roomId}`, { membersCanEdit: false }).expect(200);
-    expect(await access).toEqual({ canEdit: false });
+    expect(await access).toEqual({ canEdit: false, canFrame: false });
     const reset = next(b, "reset");
     b.emit("diff", { seq: 1, put: [shape("sneaky")], remove: [] });
-    expect(await reset).toEqual({ records: {}, canEdit: false });
+    expect(await reset).toEqual({ records: {}, canEdit: false, canFrame: false });
     expect(await redis.hget(`board:${roomId}`, "shape:sneaky")).toBeNull();
   });
 
@@ -179,5 +180,57 @@ describe("live board", () => {
     const deleted = next(a, "kicked");
     await request(app.getHttpServer()).delete(`/api/rooms/${roomId}`).set("Cookie", owner.cookie).expect(204);
     expect(await deleted).toEqual({ reason: "deleted" });
+  });
+
+  it("lets only the owner move the presentation frame, unless they allow everyone", async () => {
+    const { owner, member, roomId } = await room();
+    const a = connect(owner.cookie);
+    const b = connect(member.cookie);
+    await join(a, roomId);
+    expect(await join(b, roomId)).toMatchObject({ canEdit: true, canFrame: false });
+    const screen = { ...shape("screen"), type: "screen" };
+
+    const refused = next(b, "reset");
+    b.emit("diff", { seq: 1, put: [screen], remove: [] });
+    expect(await refused).toMatchObject({ canFrame: false });
+    expect(await redis.hget(`board:${roomId}`, "shape:screen")).toBeNull();
+
+    const access = next(b, "access");
+    await http(owner.cookie).patch(`/api/rooms/${roomId}`, { frameEveryone: true }).expect(200);
+    expect(await access).toEqual({ canEdit: true, canFrame: true });
+    const echo = next(b, "diff");
+    b.emit("diff", { seq: 2, put: [screen], remove: [] });
+    await echo;
+    expect(await redis.hget(`board:${roomId}`, "shape:screen")).not.toBeNull();
+  });
+
+  it("shows the board to a presentation link without signing in, until the owner turns it off", async () => {
+    const { owner, roomId } = await room();
+    const a = connect(owner.cookie);
+    await join(a, roomId);
+    const echo = next(a, "diff");
+    a.emit("diff", { seq: 1, put: [shape("one")], remove: [] });
+    await echo;
+
+    expect(await watch(connect(undefined, true), "nope")).toMatchObject({ ok: false });
+    const { body } = await http(owner.cookie).post(`/api/rooms/${roomId}/present-link`).expect(201);
+    const viewer = connect(undefined, true);
+    expect(await watch(viewer, body.presentToken)).toEqual({ ok: true, name: "Japan Cup", cursorFadeSec: 3, records: { "shape:one": shape("one") }, peers: [] });
+
+    // It sees edits and cursors, can't edit and sends no cursor of its own.
+    const seen = next(viewer, "diff");
+    a.emit("diff", { seq: 2, put: [shape("two")], remove: [] });
+    expect((await seen).put).toEqual([shape("two")]);
+    viewer.emit("diff", { seq: 1, put: [shape("sneaky")], remove: [] });
+    viewer.emit("presence", { id: "instance_presence:v", typeName: "instance_presence", userId: "user:v" });
+    const fade = next(viewer, "present");
+    await http(owner.cookie).patch(`/api/rooms/${roomId}`, { cursorFadeSec: 5 }).expect(200);
+    expect(await fade).toEqual({ cursorFadeSec: 5 });
+    expect(await redis.hget(`board:${roomId}`, "shape:sneaky")).toBeNull();
+
+    const closed = next(viewer, "kicked");
+    await request(app.getHttpServer()).delete(`/api/rooms/${roomId}/present-link`).set("Cookie", owner.cookie).expect(200);
+    expect(await closed).toEqual({ reason: "closed" });
+    expect(await watch(connect(undefined, true), body.presentToken)).toMatchObject({ ok: false });
   });
 });

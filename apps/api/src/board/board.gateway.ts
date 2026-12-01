@@ -18,13 +18,17 @@ import {
   type ClientEvents,
   type JoinReply,
   presenceRecord,
+  SCREEN_ID,
   type ServerEvents,
+  type WatchReply,
 } from "@board/shared/board";
 import { SessionService } from "../auth/session.service.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 import { RoomsService } from "../rooms/rooms.service.js";
 import { BoardStore } from "./board-store.js";
 
-type SocketData = { user: User; roomId?: string; canEdit?: boolean; presence?: BoardRecord };
+/** A presentation viewer has no user: it only watches. */
+type SocketData = { user?: User; roomId?: string; canEdit?: boolean; canFrame?: boolean; presence?: BoardRecord };
 type BoardSocket = Socket<ClientEvents, ServerEvents, Record<string, never>, SocketData>;
 type BoardServer = Server<ClientEvents, ServerEvents, Record<string, never>, SocketData>;
 
@@ -51,10 +55,12 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(RoomsService) private readonly rooms: RoomsService,
     @Inject(BoardStore) private readonly boards: BoardStore,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
 
   afterInit(io: BoardServer) {
     io.use((socket, next) => {
+      if ((socket.handshake.auth as { present?: unknown }).present === true) return next(); // a presentation viewer
       this.sessions
         .user(readCookie(socket.handshake.headers.cookie, SESSION_COOKIE))
         .then((user) => {
@@ -68,35 +74,50 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
 
   @SubscribeMessage("join")
   async join(@ConnectedSocket() socket: BoardSocket, @MessageBody() roomId: unknown): Promise<JoinReply> {
-    if (typeof roomId !== "string") return { ok: false, error: "bad room" };
+    if (typeof roomId !== "string" || !socket.data.user) return { ok: false, error: "bad room" };
     if (socket.data.roomId) return { ok: false, error: "already joined" };
-    let canEdit: boolean;
+    let canEdit: boolean, canFrame: boolean;
     try {
-      ({ canEdit } = await this.rooms.access(roomId, socket.data.user));
+      ({ canEdit, canFrame } = await this.rooms.access(roomId, socket.data.user));
     } catch {
       return { ok: false, error: "ไม่พบห้องนี้ หรือคุณไม่ได้อยู่ในห้องนี้" };
     }
-    Object.assign(socket.data, { roomId, canEdit });
-    // Join inside the lock, so no edit lands between reading the board and receiving the room's diffs.
+    Object.assign(socket.data, { roomId, canEdit, canFrame });
+    return { ok: true, canEdit, canFrame, ...(await this.enter(socket, roomId)) };
+  }
+
+  /** Watch a room by its presentation link: the board and everyone's cursors, read-only, without signing in. */
+  @SubscribeMessage("watch")
+  async watch(@ConnectedSocket() socket: BoardSocket, @MessageBody() token: unknown): Promise<WatchReply> {
+    if (socket.data.roomId) return { ok: false, error: "already joined" };
+    const room = typeof token === "string" && token ? await this.prisma.db.room.findUnique({ where: { presentToken: token } }) : null;
+    if (!room) return { ok: false, error: "ลิงก์นำเสนอนี้ใช้ไม่ได้ หรือเจ้าของห้องปิดการนำเสนอแล้ว" };
+    socket.data.roomId = room.id;
+    return { ok: true, name: room.name, cursorFadeSec: room.cursorFadeSec, ...(await this.enter(socket, room.id)) };
+  }
+
+  /** Join inside the lock, so no edit lands between reading the board and receiving the room's diffs. */
+  private enter(socket: BoardSocket, roomId: string) {
     return this.boards.lock(roomId, async () => {
       const records = await this.boards.load(roomId);
       await socket.join(roomId);
       const peers = (await this.io.in(roomId).fetchSockets())
         .filter((s) => s.id !== socket.id && s.data.presence)
         .map((s) => ({ from: s.id, record: s.data.presence! }));
-      return { ok: true, records, canEdit, peers };
+      return { records, peers };
     });
   }
 
   @SubscribeMessage("diff")
   async diff(@ConnectedSocket() socket: BoardSocket, @MessageBody() body: unknown) {
     const { roomId } = socket.data;
-    if (!roomId) return;
+    if (!roomId || !socket.data.user) return;
     const parsed = boardDiff.safeParse(body);
-    if (!parsed.success || !socket.data.canEdit) {
+    const touchesScreen = parsed.success && (parsed.data.put.some((r) => r.id === SCREEN_ID) || parsed.data.remove.includes(SCREEN_ID));
+    if (!parsed.success || !socket.data.canEdit || (touchesScreen && !socket.data.canFrame)) {
       // Undo the client's local change by handing it the board as stored.
       await this.boards.lock(roomId, async () => {
-        socket.emit("reset", { records: await this.boards.load(roomId), canEdit: !!socket.data.canEdit });
+        socket.emit("reset", { records: await this.boards.load(roomId), canEdit: !!socket.data.canEdit, canFrame: !!socket.data.canFrame });
       });
       return;
     }
@@ -111,7 +132,7 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
   presence(@ConnectedSocket() socket: BoardSocket, @MessageBody() body: unknown) {
     const { roomId, user } = socket.data;
     const parsed = presenceRecord.safeParse(body);
-    if (!roomId || !parsed.success || parsed.data.userId !== boardUserId(user.id)) return;
+    if (!roomId || !user || !parsed.success || parsed.data.userId !== boardUserId(user.id)) return;
     const record = { ...parsed.data, userName: user.displayName } as BoardRecord;
     socket.data.presence = record;
     socket.to(roomId).volatile.emit("presence", { from: socket.id, record });
@@ -126,19 +147,37 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
   }
 
-  /** The owner changed who may edit: tell everyone in the room what they may do now. */
+  /** The owner changed who may edit or move the frame: tell everyone in the room what they may do now. */
   async refreshAccess(roomId: string) {
     for (const socket of await this.io.in(roomId).fetchSockets()) {
-      const { canEdit } = await this.rooms.access(roomId, socket.data.user).catch(() => ({ canEdit: false }));
-      socket.data.canEdit = canEdit;
-      socket.emit("access", { canEdit });
+      if (!socket.data.user) continue;
+      const access = await this.rooms.access(roomId, socket.data.user).catch(() => ({ canEdit: false, canFrame: false }));
+      Object.assign(socket.data, { canEdit: access.canEdit, canFrame: access.canFrame });
+      socket.emit("access", { canEdit: access.canEdit, canFrame: access.canFrame });
     }
+  }
+
+  /** Presentation viewers of a room. */
+  private async viewers(roomId: string) {
+    return (await this.io.in(roomId).fetchSockets()).filter((s) => !s.data.user);
+  }
+
+  /** The presentation was turned off or its link replaced: its viewers leave. */
+  async closePresentation(roomId: string) {
+    for (const socket of await this.viewers(roomId)) {
+      socket.emit("kicked", { reason: "closed" });
+      socket.disconnect(true);
+    }
+  }
+
+  async presentSettings(roomId: string, cursorFadeSec: number) {
+    for (const socket of await this.viewers(roomId)) socket.emit("present", { cursorFadeSec });
   }
 
   /** Send someone (or everyone, when the room is deleted) out of the room. */
   async kick(roomId: string, reason: "banned" | "deleted", userId?: string) {
     for (const socket of await this.io.in(roomId).fetchSockets()) {
-      if (userId && socket.data.user.id !== userId) continue;
+      if (userId && socket.data.user?.id !== userId) continue;
       socket.emit("kicked", { reason });
       socket.disconnect(true);
     }

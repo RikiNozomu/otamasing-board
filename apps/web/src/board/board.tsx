@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { atom, createUserId, Tldraw, type TLUserPreferences, UserRecordType } from "tldraw";
 import "tldraw/tldraw.css";
 import { rotateByDrag } from "./course";
+import { guardScreen } from "./screen";
 import { boardShapeUtils, stampNextColors } from "./shapes";
 import { type BoardStatus, syncBoard } from "./sync";
 import { boardComponents } from "./toolbar";
@@ -15,8 +16,8 @@ export function cursorColor(userId: string) {
   return CURSOR_COLORS[h % CURSOR_COLORS.length]!;
 }
 
-/** Zoom far enough out to see a whole course, which is drawn large (16 px/m). */
-const CAMERA = { zoomSteps: [0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8] };
+/** Zoom far enough out to see a whole course, which is drawn large (8 px/m). */
+export const CAMERA = { zoomSteps: [0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8] };
 
 const STATUS_TEXT: Record<Exclude<BoardStatus, "online">, string> = {
   connecting: "กำลังเชื่อมต่อกระดาน…",
@@ -27,7 +28,7 @@ type Props = {
   roomId: string;
   me: Me;
   onAccess: (canEdit: boolean) => void;
-  onKicked: (reason: "banned" | "deleted") => void;
+  onKicked: (reason: "banned" | "deleted" | "closed") => void;
 };
 
 /** The room's live tldraw board. */
@@ -56,8 +57,10 @@ export function Board({ roomId, me, onAccess, onKicked }: Props) {
         onMount={(editor) => {
           const stopStamp = stampNextColors(editor);
           const stopRotate = rotateByDrag(editor);
-          const stopSync = syncBoard(editor, roomId, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError });
+          const stopGuard = guardScreen(editor);
+          const stopSync = syncBoard(editor, { roomId }, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError });
           return () => {
+            stopGuard();
             stopStamp();
             stopRotate();
             stopSync();

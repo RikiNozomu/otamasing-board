@@ -267,7 +267,8 @@ export function startGate(editor: Editor, count: number): Vec[] | undefined {
  * so the course and what is drawn on it stay together.
  */
 export function rotateBoard(editor: Editor, delta: number, mark = true) {
-  const shapes = editor.getCurrentPageShapes().filter((s) => s.parentId === editor.getCurrentPageId());
+  // The presentation frame stays square to the screen it stands for.
+  const shapes = editor.getCurrentPageShapes().filter((s) => s.parentId === editor.getCurrentPageId() && s.type !== "screen");
   if (!shapes.length) return;
   if (mark) editor.markHistoryStoppingPoint("rotate board");
   editor.run(
