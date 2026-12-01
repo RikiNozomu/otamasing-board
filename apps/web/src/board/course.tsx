@@ -6,6 +6,7 @@ import {
   type Surface,
   type Track,
   trackFor,
+  type Venue,
   trackWidth,
   venueById,
   VENUES,
@@ -28,7 +29,8 @@ import { Button, Field, Input } from "../components/ui";
 
 declare module "tldraw" {
   interface TLGlobalShapePropsMap {
-    course: { venue: string; surface: string; distance: number };
+    /** `track`: the loop picked by hand (a track id); without it the distance picks one. */
+    course: { venue: string; surface: string; distance: number; track?: string };
   }
 }
 export type CourseShape = TLShape<"course">;
@@ -62,6 +64,16 @@ function outward(s: Spot, mid: [number, number]): [number, number] {
   return nx * (s.x - mid[0]) + ny * (s.y - mid[1]) < 0 ? [-nx, -ny] : [nx, ny];
 }
 
+/** The loop a course runs on: the one picked by hand, else the one its distance is run on. */
+function courseTrack(venue: Venue, p: CourseShape["props"]) {
+  return venue.tracks.find((t) => t.id === p.track && t.surface === p.surface) ?? trackFor(venue, p.surface as Surface, p.distance);
+}
+/** "วงใน" / "วงนอก" for a venue's two loops of one surface; empty when the surface has only one. */
+function loopName(venue: Venue, t: Track) {
+  if (venue.tracks.filter((o) => o.surface === t.surface).length < 2) return "";
+  return t.id.endsWith("inner") ? "วงใน" : t.id.endsWith("outer") ? "วงนอก" : t.label;
+}
+
 /**
  * Where a course's metres land on the page: turned so the race's finish line is at the bottom, x right, y down, the
  * tracks' box starting at the margin. Undefined for an unknown venue.
@@ -69,7 +81,7 @@ function outward(s: Spot, mid: [number, number]): [number, number] {
 function frameOf(p: CourseShape["props"]) {
   const venue = venueById(p.venue);
   if (!venue) return;
-  const track = trackFor(venue, p.surface as Surface, p.distance);
+  const track = courseTrack(venue, p);
   let turn = 0;
   if (track) {
     // Turn the post's outward side to face south, which is down on the page.
@@ -98,7 +110,10 @@ const svgPath = (points: [number, number][]) => points.map(([x, y], i) => `${i ?
 
 export function courseTitle(p: CourseShape["props"]) {
   const venue = venueById(p.venue);
-  return venue ? `${venue.name} · ${SURFACE_TH[p.surface as Surface] ?? p.surface} ${p.distance} ม.` : "ยังไม่ได้เลือกสนาม";
+  if (!venue) return "ยังไม่ได้เลือกสนาม";
+  const track = courseTrack(venue, p);
+  const loop = track ? loopName(venue, track) : "";
+  return `${venue.name} · ${SURFACE_TH[p.surface as Surface] ?? p.surface}${loop ? ` ${loop}` : ""} ${p.distance} ม.`;
 }
 
 /** Just the tracks, the finish, the start and a thin dashed line every 200 m. */
@@ -176,7 +191,7 @@ function Arrow({ from, px }: { from: Spot; px: (x: number, y: number) => [number
 /** The course of the race being planned: a locked background picture at the back of the page. */
 export class CourseShapeUtil extends ShapeUtil<CourseShape> {
   static override type = "course" as const;
-  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber };
+  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber, track: T.string.optional() };
 
   getDefaultProps(): CourseShape["props"] {
     return { venue: "tokyo", surface: "Turf", distance: 2400 };
@@ -385,12 +400,16 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
   const [venueId, setVenueId] = useState(current?.venue ?? "tokyo");
   const [surface, setSurface] = useState<Surface>((current?.surface as Surface) ?? "Turf");
   const [distance, setDistance] = useState(String(current?.distance ?? 2400));
+  const [loop, setLoop] = useState(current?.track ?? "");
   const venue = venueById(venueId)!;
   const surfaces = [...new Set(venue.tracks.map((t) => t.surface))];
   const shownSurface = surfaces.includes(surface) ? surface : surfaces[0]!;
   const suggested = GRADED_DISTANCES[venueId]?.[shownSurface] ?? [];
   const metres = Number(distance);
   const valid = Number.isInteger(metres) && metres >= 800 && metres <= 4300;
+  const loops = venue.tracks.filter((t) => t.surface === shownSurface);
+  const auto = trackFor(venue, shownSurface, metres);
+  const shownLoop = loops.some((t) => t.id === loop) ? loop : "";
 
   function pickRace(name: string) {
     const p = RACE_PRESETS.find((r) => r.name === name);
@@ -398,11 +417,12 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
     setVenueId(p.venue);
     setSurface(p.surface);
     setDistance(String(p.distance));
+    setLoop("");
   }
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!valid) return;
-    placeCourse(editor, { venue: venueId, surface: shownSurface, distance: metres });
+    placeCourse(editor, { venue: venueId, surface: shownSurface, distance: metres, track: shownLoop || undefined });
     onDone();
   }
 
@@ -448,6 +468,18 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
           ))}
         </datalist>
       </Field>
+      {loops.length > 1 && (
+        <Field label="ลู่">
+          <select className={select} value={shownLoop} onChange={(e) => setLoop(e.currentTarget.value)}>
+            <option value="">อัตโนมัติตามระยะ{auto ? ` (${loopName(venue, auto)})` : ""}</option>
+            {loops.map((t) => (
+              <option key={t.id} value={t.id}>
+                {loopName(venue, t)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <div className="flex gap-2">
         <Button type="submit" disabled={!valid}>
           {current ? "เปลี่ยนสนาม" : "วางสนาม"}
