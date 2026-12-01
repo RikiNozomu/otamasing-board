@@ -1,7 +1,7 @@
 /**
- * Racecourses for the board, from the broadcast intro's venue files (scripts/venues/build_venue.py in
- * otamasing-broadcast-intro: track shapes © OpenStreetMap contributors, ODbL; course facts from JRA / keiba.go.jp),
- * with the height profiles dropped. All in metres, x east and y north. Distances along a track are official metres
+ * Racecourses for the board, built by otamasing-broadcast-intro's scripts/venues/build_venue.py (track shapes
+ * © OpenStreetMap contributors, ODbL; course facts from JRA / keiba.go.jp), with the height profiles dropped: the
+ * intro's venues, plus the ones in scripts/venues/board_venues.py here. All in metres, x east and y north. Distances along a track are official metres
  * from the winning post in running order (0 ≤ s < length); the drawn line can be a little shorter, so a distance is
  * placed by its share of the lap.
  */
@@ -62,6 +62,15 @@ export const GRADED_DISTANCES: Record<string, Partial<Record<Surface, number[]>>
   urawa: { Dirt: [1400, 2000] },
   morioka: { Dirt: [1200, 1600, 1800, 2000] },
   kanazawa: { Dirt: [1400, 2100] },
+  sapporo: { Turf: [1200, 1800, 2000], Dirt: [1700] },
+  hakodate: { Turf: [1200, 2000] },
+  fukushima: { Turf: [1800, 2000] },
+  niigata: { Turf: [1600, 2000], Dirt: [1800] },
+  kokura: { Turf: [1200, 1800, 2000] },
+  sonoda: { Dirt: [1400, 1870] },
+  kochi: { Dirt: [1400] },
+  saga: { Dirt: [1400, 1800, 2000] },
+  mombetsu: { Dirt: [1200, 1800, 2000] },
 };
 
 export interface RacePreset {
