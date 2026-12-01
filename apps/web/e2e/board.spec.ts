@@ -223,15 +223,15 @@ test("horses come in from a compact race file at the gate, take the page's numbe
 
   // The label can sit on any side of the disc.
   await panel.getByRole("radio", { name: "ซ้าย" }).check();
-  const disc = (await owner.page.locator('[data-horse="2"]').boundingBox())!;
+  const disc = (await owner.page.locator('[data-horse="1"]').boundingBox())!;
   const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
   expect(tag.x + tag.width).toBeLessThan(disc.x);
   await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
   await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
   // Horses start at twice their to-scale size; one slider resizes every horse on the page, labels with them.
-  await expect(guest.page.locator('[data-horse="2"]')).toHaveCSS("width", "18px");
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "18px");
   await panel.getByLabel(/ขนาดม้า/).fill("100");
-  await expect(guest.page.locator('[data-horse="2"]')).toHaveCSS("width", "9px");
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "9px");
   await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");
 
   // Labels off: the names leave the board but stay in the list.

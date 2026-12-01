@@ -3,7 +3,7 @@ import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberSche
 import { type ChangeEvent, type CSSProperties, type FormEvent, useState } from "react";
 import { Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
-import { horseScale, pageCourse, placeCourse, STALL, startGate } from "./course";
+import { horseScale, pageCourse, placeCourse, STAGGER, STALL, startGate } from "./course";
 import { FLAGS } from "./flags";
 
 declare module "tldraw" {
@@ -175,12 +175,13 @@ export class HorseShapeUtil extends ShapeUtil<HorseShape> {
   }
 }
 
-/** Where stall `i` (from 0) is: at the course's gate, else in a row across the middle of the screen. */
+/** Where stall `i` (from 0) is: at the course's gate, else staggered in a row across the middle of the screen. */
 function stalls(editor: Editor, count: number): Vec[] {
   const gate = startGate(editor, count);
   if (gate) return gate;
   const c = editor.getViewportPageBounds().center;
-  return Array.from({ length: count }, (_, i) => new Vec(c.x + (i - (count - 1) / 2) * STALL * horseScale(editor), c.y));
+  const k = horseScale(editor);
+  return Array.from({ length: count }, (_, i) => new Vec(c.x + (i - (count - 1) / 2) * STALL, c.y + (i % 2 ? 0.5 : -0.5) * STAGGER * k));
 }
 
 /** Replace the page's horses with a race's runners, lined up at the gate; puts the race's course down first if the page has none. */
