@@ -14,3 +14,12 @@ export async function signUp(page: Page, username = uniqueName(), password = "pa
   await expect(page.getByRole("heading", { name: "ห้องของฉัน" })).toBeVisible();
   return { username, password };
 }
+
+/** Create a room from the room list and land in it. */
+export async function createRoom(page: Page, name = "Japan Cup 2026") {
+  await page.goto("/rooms");
+  await page.getByLabel("ชื่อห้องใหม่").fill(name);
+  await page.getByRole("button", { name: "สร้างห้อง" }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  return page.url().split("/rooms/")[1];
+}

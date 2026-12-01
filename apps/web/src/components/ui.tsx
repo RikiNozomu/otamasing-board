@@ -64,3 +64,22 @@ export function initial(name: string): string {
   const [first] = new Intl.Segmenter("th", { granularity: "grapheme" }).segment(rest);
   return (first?.segment ?? "?").toUpperCase();
 }
+
+/** An on/off switch (role="switch"): yellow when on, as in the broadcast docks. */
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between gap-3 py-2 text-left disabled:opacity-50"
+    >
+      <span className="text-sm text-ink">{label}</span>
+      <span className={`relative h-6 w-11 shrink-0 border ${checked ? "border-navy bg-brand-yellow" : "border-band-alt bg-background"}`}>
+        <span className={`absolute top-0.5 h-[18px] w-[18px] bg-navy transition-[left] ${checked ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </button>
+  );
+}

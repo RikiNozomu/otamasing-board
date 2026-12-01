@@ -10,6 +10,8 @@ import { SessionService } from "./auth/session.service.js";
 import { ENV, type Env } from "./env.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./me/me.controller.js";
+import { InvitesController, RoomsController } from "./rooms/rooms.controller.js";
+import { RoomsService } from "./rooms/rooms.service.js";
 import { PrismaModule } from "./prisma/prisma.service.js";
 import { RedisModule } from "./redis/redis.service.js";
 
@@ -29,9 +31,9 @@ export class AppModule {
         // The web app from the same origin, so cookies and socket.io need no CORS. Skipped when not built.
         ...(existsSync(webDist) ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ["/api/{*path}", "/socket.io/{*path}"] })] : []),
       ],
-      controllers: [HealthController, AuthController, MeController],
-      providers: [{ provide: ENV, useValue: env }, SessionService, AdminBootstrap, { provide: APP_GUARD, useClass: AccessGuard }],
-      exports: [ENV, SessionService],
+      controllers: [HealthController, AuthController, MeController, RoomsController, InvitesController],
+      providers: [{ provide: ENV, useValue: env }, SessionService, RoomsService, AdminBootstrap, { provide: APP_GUARD, useClass: AccessGuard }],
+      exports: [ENV, SessionService, RoomsService],
     };
   }
 }

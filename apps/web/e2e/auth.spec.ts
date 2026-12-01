@@ -26,6 +26,7 @@ test("sign up, sign out, and sign back in to where you were going", async ({ pag
 test("a taken username is refused", async ({ page }) => {
   const { username } = await signUp(page);
   await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await expect(page).toHaveURL(/\/login$/); // sign-out finishes with a full page load
   await page.goto("/register");
   await page.getByLabel("ชื่อผู้ใช้").fill(username);
   await page.getByLabel("ชื่อที่แสดง").fill("x");
