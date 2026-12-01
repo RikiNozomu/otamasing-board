@@ -208,7 +208,11 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await expect(panel.getByRole("list", { name: "รายชื่อม้า" }).getByRole("listitem")).toHaveText([/Masquerade Ball/, /Calandagan/, /Croix du Nord/]);
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("background-color", "rgb(123, 63, 191)");
 
-  // Jockeys and flags only, then no flags.
+  // Names only by default; then jockeys with flags, then jockeys alone.
+  await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toHaveCount(0);
+  await expect(guest.page.locator(".tl-shape img")).toHaveCount(0);
+  await panel.getByRole("checkbox", { name: "จ็อกกี้" }).check();
+  await panel.getByRole("checkbox", { name: "ธงชาติ" }).check();
   await panel.getByRole("checkbox", { name: "ชื่อม้า" }).uncheck();
   await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
   await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toBeAttached();

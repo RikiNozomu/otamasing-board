@@ -55,8 +55,9 @@ export function horseSettings(editor: Editor): HorseSettings {
     labels: meta.labels === "off" || meta.labels === "hover" ? meta.labels : "on",
     side: meta.side && meta.side in SIDE_TH ? meta.side : "right",
     showName: meta.showName !== false,
-    showJockey: meta.showJockey !== false,
-    showFlags: meta.showFlags !== false,
+    // By default just the horse's name, on the right.
+    showJockey: meta.showJockey === true,
+    showFlags: meta.showFlags === true,
     labelSize: typeof meta.labelSize === "number" && meta.labelSize >= 0.5 && meta.labelSize <= 3 ? meta.labelSize : 1,
   };
 }
