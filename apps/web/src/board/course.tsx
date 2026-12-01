@@ -38,8 +38,8 @@ const SCALE = 2;
 const MARGIN = 140;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
 const BAND: Record<Surface, { color: string; width: number }> = {
-  Turf: { color: "#2E9E5B", width: 26 },
-  Dirt: { color: "#C8A15A", width: 22 },
+  Turf: { color: "#2E9E5B", width: 20 },
+  Dirt: { color: "#C8A15A", width: 16 },
 };
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
