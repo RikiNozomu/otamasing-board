@@ -236,14 +236,3 @@ export function raceLayout(track: Track, distance: number, every = 200) {
   for (let r = every; r < distance; r += every) marks.push({ remaining: r, spot: spotAt(r) });
   return { path, start: spotAt(distance), post: onLoop(0), marks };
 }
-
-/** The box around everything drawn for a venue. */
-export function venueBounds(venue: Venue) {
-  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-  const lines = [...venue.outline, ...venue.tracks.flatMap((t) => [t.line, ...(t.chute ? [t.chute.line] : [])])];
-  for (const line of lines)
-    for (const [x, y] of line) {
-      [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)];
-    }
-  return { minX, minY, maxX, maxY };
-}
