@@ -8,6 +8,10 @@ const schema = z.object({
   HOST: z.string().default("::"),
   /** The built web app (apps/web/dist). Served at / with every unknown path falling back to index.html. */
   WEB_DIST: z.string().optional(),
+  /** Session cookies only over HTTPS. Off just for tests that talk plain HTTP to a non-localhost host. */
+  COOKIE_SECURE: z.stringbool().default(true),
+  /** The built-in admin's password (account `admin`). Set in Railway Variables only. Unset: no built-in admin. */
+  ADMIN_PASSWORD: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(8, "must be at least 8 characters").optional()),
 });
 
 export type Env = z.infer<typeof schema>;

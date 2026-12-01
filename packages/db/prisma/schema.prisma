@@ -11,3 +11,38 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ─── Accounts ───────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+/// Anyone can sign up. Usernames are stored lower-case and never change.
+model User {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String
+  displayName  String
+  role         Role      @default(USER)
+  /// A suspended user cannot sign in, and their sessions are deleted.
+  suspended    Boolean   @default(false)
+  /// The profile picture: a small square WebP, cut and shrunk in the browser before upload.
+  avatar       Bytes?
+  avatarAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+/// A signed-in browser. `id` is the SHA-256 of the cookie's token, so a database leak can't be replayed.
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
