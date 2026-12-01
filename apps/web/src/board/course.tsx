@@ -38,7 +38,7 @@ export type CourseShape = TLShape<"course">;
  * Pixels per metre on the board: big enough that horse tokens at their real spacing fit across a track. `K` scales
  * the drawing's lines and labels, which were sized for 2 px/m; the margin around a venue holds the labels.
  */
-const SCALE = 16;
+const SCALE = 8;
 const K = SCALE / 2;
 const MARGIN = 140 * K;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
@@ -47,7 +47,7 @@ const BAND: Record<Surface, { color: string; width: number }> = {
   Dirt: { color: "#C8A15A", width: 16 },
 };
 /** Page pixels between two stalls at the gate (1.25 m); the race's track is drawn at least wide enough for every runner abreast. */
-export const STALL = 20;
+export const STALL = 10;
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
@@ -85,6 +85,16 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
     if (nx * (s.x - mid[0]!) + ny * (s.y - mid[1]!) < 0) [nx, ny] = [-nx, -ny];
     return { a: px(s.x - nx * half, s.y - ny * half), b: px(s.x + nx * half, s.y + ny * half), out: (m: number) => px(s.x + nx * m, s.y + ny * m) };
   };
+  // The race line runs along the inside rail: each point moved `m` metres towards the loop's middle.
+  const inside = (line: [number, number][], m: number) =>
+    line.map(([x, y], i): [number, number] => {
+      const [ax, ay] = line[Math.max(0, i - 1)]!;
+      const [bx, by] = line[Math.min(line.length - 1, i + 1)]!;
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      let [nx, ny] = [-(by - ay) / len, (bx - ax) / len];
+      if (nx * (x - mid[0]!) + ny * (y - mid[1]!) > 0) [nx, ny] = [-nx, -ny];
+      return px(x + nx * m, y + ny * m);
+    });
   const label = (at: [number, number], text: string, size: number, key?: string | number) => (
     <text
       key={key}
@@ -109,8 +119,9 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
   };
 
   // The race's track goes on top, wide enough for the page's runners abreast; `edge` is its half width in metres.
-  const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * STALL + 16 : 0);
+  const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * STALL + 8 : 0);
   const edge = track ? bandPx(track) / 2 / SCALE : 0;
+  const rail = Math.max(0, edge - (2 * K) / SCALE); // the navy line's outer edge meets the band's inner edge
   const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
   return (
     <SVGContainer>
@@ -129,10 +140,10 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
         <>
           <g fill="none" strokeLinejoin="round" strokeLinecap="round">
             {layout.path.map((line, i) => (
-              <path key={`n${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={NAVY} strokeWidth={4 * K} />
+              <path key={`n${i}`} d={svgPath(inside(line, rail))} stroke={NAVY} strokeWidth={4 * K} />
             ))}
             {layout.path.map((line, i) => (
-              <path key={`y${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={YELLOW} strokeWidth={2 * K} />
+              <path key={`y${i}`} d={svgPath(inside(line, rail))} stroke={YELLOW} strokeWidth={2 * K} />
             ))}
           </g>
           {layout.marks.map(({ remaining, spot }) => (

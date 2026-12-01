@@ -18,7 +18,7 @@ export type HorseShape = TLShape<"horse">;
 type HorseProps = HorseShape["props"];
 
 /** Token size in page pixels: about a horse's width at the board's scale. */
-const SIZE = 18;
+const SIZE = 9;
 
 export type LabelMode = "on" | "off" | "hover";
 const LABEL_TH: Record<LabelMode, string> = { on: "แสดงตลอด", hover: "เมื่อชี้/เลือก", off: "ซ่อน" };
@@ -27,10 +27,10 @@ export type LabelSide = "right" | "left" | "top" | "bottom";
 const SIDE_TH: Record<LabelSide, string> = { right: "ขวา", left: "ซ้าย", top: "บน", bottom: "ล่าง" };
 /** Where the label sits round the disc. */
 const SIDE_STYLE: Record<LabelSide, { className: string; style: CSSProperties }> = {
-  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: { left: SIZE + 3 } },
-  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: { right: SIZE + 3 } },
-  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { bottom: SIZE + 2 } },
-  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { top: SIZE + 2 } },
+  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: { left: SIZE + 1.5 } },
+  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: { right: SIZE + 1.5 } },
+  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { bottom: SIZE + 1 } },
+  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { top: SIZE + 1 } },
 };
 export type HorseSettings = {
   numberScheme: NumberScheme;
@@ -39,7 +39,7 @@ export type HorseSettings = {
   showName: boolean;
   showJockey: boolean;
   showFlags: boolean;
-  /** Label size, 1 = 12 px names. */
+  /** Label size, 1 = 6 px names. */
   labelSize: number;
 };
 const SHOW: [key: "showName" | "showJockey" | "showFlags", label: string][] = [
@@ -74,7 +74,9 @@ function colorsOf(p: HorseProps, scheme: NumberScheme, field: number) {
 }
 
 /** A thin white edge round the label's text instead of a background, so the track shows through. */
-const OUTLINE = ["-1px -1px", "1px -1px", "-1px 1px", "1px 1px", "0 -1px", "0 1px", "-1px 0", "1px 0"].map((o) => `${o} 0 #fff`).join(", ");
+const OUTLINE = ["-1 -1", "1 -1", "-1 1", "1 1", "0 -1", "0 1", "-1 0", "1 0"]
+  .map((o) => o.split(" ").map((v) => `${Number(v) * 0.08}em`).join(" ") + " 0 #fff")
+  .join(", ");
 
 /** A flag the height of the text around it. */
 function Flag({ code }: { code: string }) {
@@ -98,14 +100,14 @@ function HorseToken({ shape }: { shape: HorseShape }) {
       <div
         data-horse={p.number}
         className="grid place-items-center rounded-full font-display font-bold leading-none"
-        style={{ width: SIZE, height: SIZE, background: c.bg, color: c.fg, border: `2px solid ${c.edge}`, fontSize: 10, boxShadow: "0 1px 2px rgb(0 0 0 / .4)" }}
+        style={{ width: SIZE, height: SIZE, background: c.bg, color: c.fg, border: `1px solid ${c.edge}`, fontSize: 5, boxShadow: "0 0.5px 1px rgb(0 0 0 / .4)" }}
       >
         {p.number}
       </div>
       {showLabel && (
         <div
           className={`pointer-events-none absolute grid gap-0.5 whitespace-nowrap text-navy ${SIDE_STYLE[settings.side].className}`}
-          style={{ ...SIDE_STYLE[settings.side].style, fontSize: 12 * settings.labelSize, textShadow: OUTLINE }}
+          style={{ ...SIDE_STYLE[settings.side].style, fontSize: 6 * settings.labelSize, textShadow: OUTLINE }}
         >
           {name && (
             <span className="flex items-center gap-[0.25em] font-display text-[1em] leading-tight font-bold">
@@ -200,7 +202,7 @@ export function importRace(editor: Editor, race: CompactRace) {
   // The course is big and the horses are to scale: show the field.
   if (runners.length) {
     const field = Box.Common(pageHorses(editor).map((h) => editor.getShapePageBounds(h.id)!));
-    editor.zoomToBounds(field.expandBy(160), { animation: { duration: 300 } });
+    editor.zoomToBounds(field.expandBy(80), { animation: { duration: 300 } });
   }
 }
 
@@ -375,7 +377,7 @@ function HorsePanel() {
   function show(h: HorseShape) {
     editor.select(h.id);
     const c = editor.getShapePageBounds(h.id)!.center;
-    editor.zoomToBounds(new Box(c.x - 250, c.y - 160, 500, 320), { animation: { duration: 300 } });
+    editor.zoomToBounds(new Box(c.x - 125, c.y - 80, 250, 160), { animation: { duration: 300 } });
   }
 
   return (
