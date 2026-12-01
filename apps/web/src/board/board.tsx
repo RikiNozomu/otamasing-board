@@ -2,6 +2,7 @@ import type { Me } from "@board/shared/auth";
 import { useMemo, useState } from "react";
 import { atom, createUserId, Tldraw, type TLUserPreferences, UserRecordType } from "tldraw";
 import "tldraw/tldraw.css";
+import { rotateByDrag } from "./course";
 import { boardShapeUtils, stampNextColors } from "./shapes";
 import { type BoardStatus, syncBoard } from "./sync";
 import { boardComponents } from "./toolbar";
@@ -50,9 +51,11 @@ export function Board({ roomId, me, onAccess, onKicked }: Props) {
         components={boardComponents}
         onMount={(editor) => {
           const stopStamp = stampNextColors(editor);
+          const stopRotate = rotateByDrag(editor);
           const stopSync = syncBoard(editor, roomId, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError });
           return () => {
             stopStamp();
+            stopRotate();
             stopSync();
           };
         }}

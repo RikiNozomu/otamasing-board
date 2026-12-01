@@ -10,3 +10,4 @@ blob-report/
 .env*
 !.env.example
 .DS_Store
+dump.rdb
