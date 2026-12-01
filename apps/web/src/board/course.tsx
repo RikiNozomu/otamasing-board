@@ -85,7 +85,7 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
     if (nx * (s.x - mid[0]!) + ny * (s.y - mid[1]!) < 0) [nx, ny] = [-nx, -ny];
     return { a: px(s.x - nx * half, s.y - ny * half), b: px(s.x + nx * half, s.y + ny * half), out: (m: number) => px(s.x + nx * m, s.y + ny * m) };
   };
-  // The race line runs along the inside rail: each point moved `m` metres towards the loop's middle.
+  // The race line runs just inside the inner rail: each point moved `m` metres towards the loop's middle.
   const inside = (line: [number, number][], m: number) =>
     line.map(([x, y], i): [number, number] => {
       const [ax, ay] = line[Math.max(0, i - 1)]!;
@@ -121,7 +121,7 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
   // The race's track goes on top, wide enough for the page's runners abreast; `edge` is its half width in metres.
   const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * STALL + 8 : 0);
   const edge = track ? bandPx(track) / 2 / SCALE : 0;
-  const rail = Math.max(0, edge - (2 * K) / SCALE); // the navy line's outer edge meets the band's inner edge
+  const rail = edge + 1 + (2 * K) / SCALE; // in the infield, 1 m clear of the band, so it never sits under the runners
   const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
   return (
     <SVGContainer>
