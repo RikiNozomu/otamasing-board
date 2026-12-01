@@ -60,7 +60,8 @@ export function RoomPage() {
               </Button>
             )}
           </div>
-          <main className="relative flex-1 bg-board-ground" data-testid="board">
+          {/* isolate: tldraw's own z-indexes stay below the settings panel */}
+          <main className="relative isolate flex-1 bg-board-ground" data-testid="board">
             {me && (
               <Board
                 key={room.id}

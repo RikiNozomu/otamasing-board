@@ -103,12 +103,27 @@ describe("live board", () => {
     const removed = next(a, "diff");
     a.emit("diff", { seq: 2, put: [], remove: ["shape:two"] });
     await removed;
+    const before = (await db.room.findUniqueOrThrow({ where: { id: roomId } })).activityAt;
     a.disconnect();
     await expect.poll(() => redis.exists(`board:${roomId}`)).toBe(0);
+    expect((await db.room.findUniqueOrThrow({ where: { id: roomId } })).activityAt > before).toBe(true);
     expect((await db.boardSnapshot.findUniqueOrThrow({ where: { roomId } })).records).toEqual({ "shape:one": shape("one") });
 
     const again = await join(connect(owner.cookie), roomId);
     expect(again).toMatchObject({ ok: true, records: { "shape:one": shape("one") } });
+  });
+
+  it("does not count a blank first page as room activity", async () => {
+    const { owner, roomId } = await room();
+    const before = (await db.room.findUniqueOrThrow({ where: { id: roomId } })).activityAt;
+    const a = connect(owner.cookie);
+    await join(a, roomId);
+    const echo = next(a, "diff");
+    a.emit("diff", { seq: 1, put: [{ id: "page:page", typeName: "page", name: "Page 1" }], remove: [] });
+    await echo;
+    a.disconnect();
+    await expect.poll(() => db.boardSnapshot.count({ where: { roomId } })).toBe(1);
+    expect((await db.room.findUniqueOrThrow({ where: { id: roomId } })).activityAt).toEqual(before);
   });
 
   it("refuses edits from view-only members and records editors may not store", async () => {

@@ -60,12 +60,14 @@ export class BoardStore {
     if (!(await this.redis.client.sismember(DIRTY, roomId))) return;
     const hash = await this.redis.client.hgetall(key(roomId));
     if (hash[LOADED]) {
-      const records = parse(hash) as object;
+      const records = parse(hash);
       const room = await this.prisma.db.room.findUnique({ where: { id: roomId }, select: { id: true } });
       if (room) {
+        // Opening a new room stores its blank first page; only a board with something drawn counts as activity.
+        const drawn = Object.values(records).some((r) => r.typeName === "shape");
         await this.prisma.db.$transaction([
-          this.prisma.db.boardSnapshot.upsert({ where: { roomId }, create: { roomId, records }, update: { records } }),
-          this.prisma.db.room.update({ where: { id: roomId }, data: { activityAt: new Date() } }),
+          this.prisma.db.boardSnapshot.upsert({ where: { roomId }, create: { roomId, records: records as object }, update: { records: records as object } }),
+          ...(drawn ? [this.prisma.db.room.update({ where: { id: roomId }, data: { activityAt: new Date() } })] : []),
         ]);
       } else await this.redis.client.del(key(roomId)); // the room was deleted
     }
