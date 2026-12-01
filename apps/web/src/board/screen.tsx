@@ -89,6 +89,20 @@ function placeScreen(editor: Editor) {
   editor.createShape({ id: SCREEN, type: "screen", x: view.center.x - w / 2, y: view.center.y - h / 2, isLocked: true, props: { w, h } });
 }
 
+/** Bring the frame from another page to this one, same size and lock, in the middle of the view. */
+function moveScreenHere(editor: Editor, screen: ScreenShape) {
+  const { w, h } = screen.props;
+  const c = editor.getViewportPageBounds().center;
+  editor.markHistoryStoppingPoint("move screen");
+  editor.run(
+    () => {
+      editor.deleteShapes([screen.id]);
+      editor.createShape({ id: screen.id, type: "screen", x: c.x - w / 2, y: c.y - h / 2, isLocked: screen.isLocked, props: { w, h } });
+    },
+    { ignoreShapeLock: true },
+  );
+}
+
 /** The presentation view's camera: the frame fills the window, or the whole page without one. Returns the cleanup. */
 export function followScreen(editor: Editor) {
   return react("follow screen", () => {
@@ -106,6 +120,7 @@ export function ScreenButton({ className }: { className: string }) {
   const readonly = useReadonly();
   const canFrame = useValue("can frame", () => $canFrame.get(), []);
   const screen = useValue("screen", () => editor.getShape(SCREEN), [editor]);
+  const elsewhere = useValue("screen elsewhere", () => !!screen && editor.getAncestorPageId(screen) !== editor.getCurrentPageId(), [editor, screen]);
   const [open, setOpen] = useState(false);
   if (readonly || !canFrame) return null;
   const item = "flex h-10 w-full cursor-pointer items-center px-3 text-left text-sm text-ink hover:bg-band";
@@ -126,8 +141,21 @@ export function ScreenButton({ className }: { className: string }) {
             </button>
           ) : (
             <>
-              <button type="button" role="menuitem" className={item} onClick={run(() => editor.zoomToBounds(editor.getShapePageBounds(screen)!, { animation: { duration: 300 } }))}>
-                ไปที่กรอบจอ
+              {elsewhere && (
+                <button type="button" role="menuitem" className={item} onClick={run(() => moveScreenHere(editor, screen as ScreenShape))}>
+                  ย้ายกรอบจอมาหน้านี้
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={run(() => {
+                  if (elsewhere) editor.setCurrentPage(editor.getAncestorPageId(screen)!);
+                  editor.zoomToBounds(editor.getShapePageBounds(screen)!, { animation: { duration: 300 } });
+                })}
+              >
+                ไปที่กรอบจอ{elsewhere && ` (${editor.getPage(editor.getAncestorPageId(screen)!)?.name})`}
               </button>
               <button type="button" role="menuitem" className={item} onClick={run(() => editor.toggleLock([screen.id]))}>
                 {screen.isLocked ? "ปลดล็อกกรอบจอ (ย้าย/ย่อขยายได้)" : "ล็อกกรอบจอ"}

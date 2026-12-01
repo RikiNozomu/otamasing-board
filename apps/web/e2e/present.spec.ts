@@ -62,3 +62,33 @@ test("the owner frames the board and shares a presentation link: no sign-in, no 
   await viewer.reload();
   await expect(viewer.getByRole("alert")).toContainText("ลิงก์นำเสนอนี้ใช้ไม่ได้");
 });
+
+test("the frame can be brought to the page being worked on", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "the desktop run covers the frame menu");
+  const owner = await newUser(browser);
+  await createRoom(owner.page, "Two pages");
+  await boardReady(owner.page);
+  const menu = () => owner.page.getByRole("button", { name: "จอ", exact: true }).click();
+  await menu();
+  await owner.page.getByRole("menuitem", { name: /วางกรอบจอ/ }).click();
+
+  await owner.page.locator(".tlui-page-menu__trigger").click();
+  await owner.page.getByTestId("page-menu.create").click();
+  await owner.page.keyboard.press("Escape");
+  await expect(owner.page.getByText("จอนำเสนอ · ล็อก")).toHaveCount(0);
+  const here = await owner.page.locator(".tlui-page-menu__trigger").innerText();
+
+  await menu();
+  await expect(owner.page.getByRole("menuitem", { name: /^ไปที่กรอบจอ \(/ })).toBeVisible();
+  await owner.page.getByRole("menuitem", { name: "ย้ายกรอบจอมาหน้านี้" }).click();
+  await expect(owner.page.getByText("จอนำเสนอ · ล็อก")).toBeVisible(); // still locked, now here
+  await menu();
+  await expect(owner.page.getByRole("menuitem", { name: "ย้ายกรอบจอมาหน้านี้" })).toHaveCount(0);
+
+  // The server kept the move: after a reload the frame is on the new page.
+  await owner.page.reload();
+  await boardReady(owner.page);
+  await owner.page.locator(".tlui-page-menu__trigger").click();
+  await owner.page.locator(".tlui-page-menu__item").filter({ hasText: here.trim() }).first().click();
+  await expect(owner.page.getByText("จอนำเสนอ · ล็อก")).toBeVisible();
+});
