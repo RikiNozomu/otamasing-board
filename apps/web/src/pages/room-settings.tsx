@@ -10,7 +10,7 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"invite" | "present" | null>(null);
   const navigate = useNavigate();
   const base = `/rooms/${room.id}`;
 
@@ -29,6 +29,7 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
   }
 
   const inviteUrl = room.inviteToken ? `${location.origin}/join/${room.inviteToken}` : null;
+  const presentUrl = room.presentToken ? `${location.origin}/p/${room.presentToken}` : null;
 
   return (
     <aside aria-label="ตั้งค่าห้อง" className="fixed inset-y-0 right-0 z-20 flex w-[360px] max-w-[calc(100vw-48px)] flex-col border-l border-band-alt bg-background shadow-xl">
@@ -79,10 +80,10 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
                     variant="plain"
                     onClick={async () => {
                       await navigator.clipboard.writeText(inviteUrl);
-                      setCopied(true);
+                      setCopied("invite");
                     }}
                   >
-                    {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
+                    {copied === "invite" ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
                   </Button>
                   <Button variant="plain" disabled={busy} onClick={() => void call("/invite-link", "POST")}>สร้างใหม่</Button>
                   <Button variant="plain" disabled={busy} onClick={() => void call("/invite-link", "DELETE")}>ปิดลิงก์</Button>
@@ -92,6 +93,49 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
             ) : (
               <Button variant="plain" disabled={busy} onClick={() => void call("/invite-link", "POST")}>สร้างลิงก์เชิญ</Button>
             )}
+          </div>
+        </Group>
+
+        <Group title="โหมดนำเสนอ">
+          <div className="space-y-3">
+            <Switch
+              label="เปิดลิงก์นำเสนอ (ดูได้โดยไม่ต้อง login)"
+              checked={!!presentUrl}
+              disabled={busy}
+              onChange={(on) => void call("/present-link", on ? "POST" : "DELETE")}
+            />
+            {presentUrl && (
+              <>
+                <Input readOnly value={presentUrl} aria-label="ลิงก์นำเสนอ" onFocus={(e) => e.currentTarget.select()} />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="plain"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(presentUrl);
+                      setCopied("present");
+                    }}
+                  >
+                    {copied === "present" ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
+                  </Button>
+                  <Button variant="plain" disabled={busy} onClick={() => void call("/present-link", "POST")}>สร้างใหม่</Button>
+                </div>
+                <p className="text-xs text-ink-muted">หน้านำเสนอแสดงเฉพาะในกรอบนำเสนอ (ปุ่ม "จอ" บนกระดาน) พร้อมเคอร์เซอร์และเลเซอร์ของทุกคน</p>
+              </>
+            )}
+            <label className="flex items-center justify-between gap-2 text-sm">
+              เคอร์เซอร์หายไปหลังหยุดขยับ
+              <select
+                className="h-9 border border-band-alt bg-background px-2"
+                value={room.cursorFadeSec}
+                disabled={busy}
+                onChange={(e) => void call("", "PATCH", { cursorFadeSec: Number(e.currentTarget.value) })}
+              >
+                {[3, 4, 5].map((s) => (
+                  <option key={s} value={s}>{s} วินาที</option>
+                ))}
+              </select>
+            </label>
+            <Switch label="สมาชิกย้ายและปรับขนาดกรอบนำเสนอได้ (ปิด = เจ้าของห้องเท่านั้น)" checked={room.frameEveryone} disabled={busy} onChange={(on) => void call("", "PATCH", { frameEveryone: on })} />
           </div>
         </Group>
 

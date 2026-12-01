@@ -1,5 +1,6 @@
 import { CourseShapeUtil } from "./course";
 import { HorseShapeUtil } from "./horse";
+import { ScreenShapeUtil } from "./screen";
 import { ArrowShapeUtil, atom, DrawShapeUtil, type Editor, GeoShapeUtil, LineShapeUtil, TextShapeUtil, type TLShape } from "tldraw";
 
 /**
@@ -31,6 +32,7 @@ export const boardShapeUtils = [
   TextShapeUtil.configure(custom),
   CourseShapeUtil,
   HorseShapeUtil,
+  ScreenShapeUtil,
 ];
 
 /** The colours the next drawn shape gets (the style panel with nothing selected). */

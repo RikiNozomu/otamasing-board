@@ -54,7 +54,8 @@ export class RoomsController {
     await this.rooms.ownerAccess(id, user);
     const data = parseBody(updateRoomBody, body);
     await this.prisma.db.room.update({ where: { id }, data });
-    if (data.membersCanEdit !== undefined) await this.board.refreshAccess(id);
+    if (data.membersCanEdit !== undefined || data.frameEveryone !== undefined) await this.board.refreshAccess(id);
+    if (data.cursorFadeSec !== undefined) await this.board.presentSettings(id, data.cursorFadeSec);
     return this.detail(id, user);
   }
 
@@ -116,6 +117,24 @@ export class RoomsController {
     return this.detail(id, user);
   }
 
+  /** Turn the presentation on, or replace its link (viewers of the old link are sent out). */
+  @Post(":id/present-link")
+  async newPresentLink(@CurrentUser() user: User, @Param("id") id: string): Promise<RoomDetail> {
+    await this.rooms.ownerAccess(id, user);
+    await this.prisma.db.room.update({ where: { id }, data: { presentToken: randomBytes(18).toString("base64url") } });
+    await this.board.closePresentation(id);
+    return this.detail(id, user);
+  }
+
+  /** Turn the presentation off. */
+  @Delete(":id/present-link")
+  async removePresentLink(@CurrentUser() user: User, @Param("id") id: string): Promise<RoomDetail> {
+    await this.rooms.ownerAccess(id, user);
+    await this.prisma.db.room.update({ where: { id }, data: { presentToken: null } });
+    await this.board.closePresentation(id);
+    return this.detail(id, user);
+  }
+
   private async detail(id: string, user: User): Promise<RoomDetail> {
     const { isOwner, canEdit } = await this.rooms.access(id, user);
     const room = await this.prisma.db.room.findUniqueOrThrow({
@@ -135,6 +154,9 @@ export class RoomsController {
       members,
       banned: isOwner ? room.members.filter((m) => m.banned).map((m) => toPerson(m.user)) : null,
       inviteToken: isOwner ? room.inviteToken : null,
+      presentToken: isOwner ? room.presentToken : null,
+      cursorFadeSec: room.cursorFadeSec,
+      frameEveryone: room.frameEveryone,
     };
   }
 }

@@ -2,7 +2,8 @@ import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nest
 import type { Room, User } from "@board/db/client";
 import { PrismaService } from "../prisma/prisma.service.js";
 
-export type RoomAccess = { room: Room; isOwner: boolean; canEdit: boolean };
+/** `canFrame`: may move, resize or remove the presentation frame. */
+export type RoomAccess = { room: Room; isOwner: boolean; canEdit: boolean; canFrame: boolean };
 
 @Injectable()
 export class RoomsService {
@@ -20,7 +21,8 @@ export class RoomsService {
     const member = room?.members[0];
     if (!room || !member || member.banned) throw new NotFoundException("ไม่พบห้องนี้ หรือคุณไม่ได้อยู่ในห้องนี้");
     const isOwner = room.ownerId === user.id;
-    return { room, isOwner, canEdit: isOwner || room.membersCanEdit };
+    const canEdit = isOwner || room.membersCanEdit;
+    return { room, isOwner, canEdit, canFrame: isOwner || (canEdit && room.frameEveryone) };
   }
 
   /** Like access(), but only for the owner. */

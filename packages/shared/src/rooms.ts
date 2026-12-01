@@ -5,7 +5,9 @@ export const roomName = z.string().trim().min(1, "ใส่ชื่อห้อ
 
 export const createRoomBody = z.object({ name: roomName });
 /** What the owner can change. Every field is optional; send only what changed. */
-export const updateRoomBody = z.object({ name: roomName, membersCanEdit: z.boolean() }).partial();
+export const updateRoomBody = z
+  .object({ name: roomName, membersCanEdit: z.boolean(), cursorFadeSec: z.number().int().min(3).max(5), frameEveryone: z.boolean() })
+  .partial();
 export const inviteBody = z.object({ username });
 
 export type Person = { id: string; username: string; displayName: string; avatarUrl: string | null };
@@ -28,4 +30,8 @@ export type RoomDetail = RoomSummary & {
   members: Person[];
   banned: Person[] | null;
   inviteToken: string | null;
+  /** The presentation link's secret (owner only); null when presentation is off. */
+  presentToken: string | null;
+  cursorFadeSec: number;
+  frameEveryone: boolean;
 };

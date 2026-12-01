@@ -32,25 +32,33 @@ export const presenceRecord = z
 /** tldraw's user record id for one of our users. */
 export const boardUserId = (userId: string) => `user:${userId}`;
 
-export type JoinReply =
-  | { ok: true; records: BoardRecords; canEdit: boolean; peers: { from: string; record: BoardRecord }[] }
-  | { ok: false; error: string };
+/** The presentation frame: one per room, so it has a fixed id. Only the owner may change it unless they allow everyone. */
+export const SCREEN_ID = "shape:screen";
+
+type Peers = { from: string; record: BoardRecord }[];
+export type JoinReply = { ok: true; records: BoardRecords; canEdit: boolean; canFrame: boolean; peers: Peers } | { ok: false; error: string };
+/** What the presentation view gets for a presentation link. */
+export type WatchReply = { ok: true; records: BoardRecords; peers: Peers; name: string; cursorFadeSec: number } | { ok: false; error: string };
 
 /** Server → client. A diff goes to everyone in the room, its sender too, in the order the server stored it. */
 export type ServerEvents = {
   diff: (m: BoardDiff & { from: string }) => void;
   /** The whole board again, after the server refused this client's edit. */
-  reset: (m: { records: BoardRecords; canEdit: boolean }) => void;
+  reset: (m: { records: BoardRecords; canEdit: boolean; canFrame: boolean }) => void;
   presence: (m: { from: string; record: BoardRecord }) => void;
   leave: (m: { from: string }) => void;
-  /** The owner switched view-only on or off. */
-  access: (m: { canEdit: boolean }) => void;
-  /** Banned, or the room was deleted. */
-  kicked: (m: { reason: "banned" | "deleted" }) => void;
+  /** The owner switched view-only, or who may move the presentation frame. */
+  access: (m: { canEdit: boolean; canFrame: boolean }) => void;
+  /** The owner changed the presentation's settings (to presentation viewers). */
+  present: (m: { cursorFadeSec: number }) => void;
+  /** Banned, the room was deleted, or (to presentation viewers) the presentation was turned off or its link replaced. */
+  kicked: (m: { reason: "banned" | "deleted" | "closed" }) => void;
 };
 
 export type ClientEvents = {
   join: (roomId: string, reply: (r: JoinReply) => void) => void;
+  /** Watch a room by its presentation link, without signing in. */
+  watch: (token: string, reply: (r: WatchReply) => void) => void;
   diff: (d: BoardDiff) => void;
   presence: (record: BoardRecord) => void;
 };
