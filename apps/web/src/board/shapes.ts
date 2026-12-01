@@ -1,4 +1,5 @@
 import { CourseShapeUtil } from "./course";
+import { HorseShapeUtil } from "./horse";
 import { ArrowShapeUtil, atom, DrawShapeUtil, type Editor, GeoShapeUtil, LineShapeUtil, TextShapeUtil, type TLShape } from "tldraw";
 
 /**
@@ -29,6 +30,7 @@ export const boardShapeUtils = [
   ArrowShapeUtil.configure(custom),
   TextShapeUtil.configure(custom),
   CourseShapeUtil,
+  HorseShapeUtil,
 ];
 
 /** The colours the next drawn shape gets (the style panel with nothing selected). */
@@ -37,7 +39,7 @@ export const nextColors = atom<ShapeColors>("next shape colours", {});
 /** Stamp the chosen colours on every shape this person draws. Returns the cleanup. */
 export function stampNextColors(editor: Editor) {
   return editor.sideEffects.registerBeforeCreateHandler("shape", (shape, source) => {
-    if (source !== "user" || shape.type === "frame") return shape;
+    if (source !== "user" || shape.type === "frame" || shape.type === "horse") return shape;
     const colors = nextColors.get();
     return Object.keys(colors).length ? { ...shape, meta: { ...colors, ...shape.meta } } : shape;
   });

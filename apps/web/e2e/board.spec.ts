@@ -143,3 +143,112 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
   await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2500 ม." })).toBeVisible();
 });
+
+const RACE_FILE = {
+  name: "races.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(
+    JSON.stringify({
+      version: 1,
+      races: [
+        { course: "Kyoto", name: "Mile Championship", surface: "Turf", distanceM: 1600, runners: [{ number: 1, name: "Jantar Mantar", jockey: "Yutaka Take" }] },
+        {
+          course: "Tokyo",
+          name: "Japan Cup",
+          surface: "Turf",
+          distanceM: 2400,
+          runners: [
+            { number: 1, name: "Calandagan", jockey: "Mickael Barzalona", horseCountry: "ie", jockeyCountry: "FR", fav: 2 },
+            { number: 2, name: "Masquerade Ball", jockey: "Christophe Lemaire", horseCountry: "JP", jockeyCountry: "FR" },
+            { number: 3, name: "Croix du Nord", jockey: "Yuichi Kitamura", horseCountry: "JP", jockeyCountry: "JP" },
+          ],
+        },
+      ],
+    }),
+  ),
+};
+
+test("horses come in from a compact race file at the gate, take the page's number colours and stay upright", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "the desktop run covers the horse panel");
+  const owner = await newUser(browser);
+  const guest = await newUser(browser);
+  const roomId = await createRoom(owner.page, "Horses");
+  await owner.page.request.post(`/api/rooms/${roomId}/members`, { data: { username: guest.username } });
+  await owner.page.request.patch(`/api/rooms/${roomId}`, { data: { membersCanEdit: false } });
+  await guest.page.goto(`/rooms/${roomId}`);
+  await boardReady(owner.page);
+  await boardReady(guest.page);
+
+  await owner.page.getByRole("button", { name: "ม้า", exact: true }).click();
+  const panel = owner.page.getByRole("complementary", { name: "ม้า" });
+  await panel.getByLabel("นำเข้าจาก compact JSON").setInputFiles(RACE_FILE);
+  await panel.getByLabel("เรซในไฟล์").selectOption({ label: "Tokyo · Japan Cup (3 ตัว)" });
+  await panel.getByRole("button", { name: "นำเข้า (แทนม้าเดิม)" }).click();
+
+  // No course on the page yet, so the race's own goes down, with the horses at its gate.
+  for (const page of [owner.page, guest.page]) {
+    await expect(page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." })).toBeVisible();
+    await expect(page.locator("[data-horse]")).toHaveCount(3);
+    await expect(page.locator(".tl-shape").getByText("Masquerade Ball")).toBeAttached(); // the guest's camera may be elsewhere
+  }
+  await expect(panel.getByRole("list", { name: "รายชื่อม้า" }).getByRole("listitem")).toHaveText([/Calandagan/, /Masquerade Ball/, /Croix du Nord/]);
+
+  // JRA brackets by default (3 runners: 1 white, 3 red), then the US saddle towels for everyone.
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await panel.getByLabel("สีเบอร์").selectOption("us");
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("background-color", "rgb(226, 52, 25)");
+
+  // Taking number 1 swaps the two horses' numbers; own colours replace the scheme.
+  await panel.getByRole("button", { name: "แก้ไขเบอร์ 2" }).click();
+  const form = panel.getByRole("form", { name: "แก้ไขม้าเบอร์ 2" });
+  await form.getByLabel("เบอร์", { exact: true }).fill("1");
+  await form.getByLabel("ใช้สีเบอร์ของตัวเอง").check();
+  await form.getByLabel("สีพื้น").fill("#7b3fbf");
+  await form.getByRole("button", { name: "บันทึก" }).click();
+  await expect(panel.getByRole("list", { name: "รายชื่อม้า" }).getByRole("listitem")).toHaveText([/Masquerade Ball/, /Calandagan/, /Croix du Nord/]);
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("background-color", "rgb(123, 63, 191)");
+
+  // Names only by default; then jockeys with flags, then jockeys alone.
+  await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toHaveCount(0);
+  await expect(guest.page.locator(".tl-shape img")).toHaveCount(0);
+  await panel.getByRole("checkbox", { name: "จ็อกกี้" }).check();
+  await panel.getByRole("checkbox", { name: "ธงชาติ" }).check();
+  await panel.getByRole("checkbox", { name: "ชื่อม้า" }).uncheck();
+  await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
+  await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toBeAttached();
+  await expect(guest.page.locator(".tl-shape img")).toHaveCount(3);
+  await panel.getByLabel("ธงชาติ").uncheck();
+  await expect(guest.page.locator(".tl-shape img")).toHaveCount(0);
+  await panel.getByRole("checkbox", { name: "ชื่อม้า" }).check();
+
+  // The label can sit on any side of the disc.
+  await panel.getByRole("radio", { name: "ซ้าย" }).check();
+  const disc = (await owner.page.locator('[data-horse="1"]').boundingBox())!;
+  const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
+  expect(tag.x + tag.width).toBeLessThan(disc.x);
+  await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
+  // Horses start at twice their to-scale size; one slider resizes every horse on the page, labels with them.
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "18px");
+  await panel.getByLabel(/ขนาดม้า/).fill("100");
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "9px");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");
+
+  // Labels off: the names leave the board but stay in the list.
+  await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("off");
+  await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
+
+  // Turning the board moves the horses with it but keeps them upright (the shape's transform has no rotation).
+  const transform = () => owner.page.locator('.tl-shape:has([data-horse="3"])').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform));
+  const before = await transform();
+  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
+  await expect(guest.page.getByRole("button", { name: "ตั้งตรง (15°)" })).toHaveCount(0); // a viewer has no turn buttons
+  await expect.poll(async () => (await transform()).e).not.toBe(before.e);
+  expect((await transform()).b).toBe(0);
+
+  // A viewer sees the list but can't change it.
+  await guest.page.getByRole("button", { name: "ม้า", exact: true }).click();
+  const guestPanel = guest.page.getByRole("complementary", { name: "ม้า" });
+  await expect(guestPanel.getByRole("listitem")).toHaveCount(3);
+  await expect(guestPanel.getByRole("button", { name: /แก้ไข|ลบ|เพิ่มม้า/ })).toHaveCount(0);
+});

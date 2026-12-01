@@ -4,7 +4,9 @@ import {
   raceLayout,
   type Spot,
   type Surface,
+  type Track,
   trackFor,
+  trackWidth,
   type Venue,
   venueBounds,
   venueById,
@@ -33,14 +35,26 @@ declare module "tldraw" {
 }
 export type CourseShape = TLShape<"course">;
 
-/** Pixels per metre on the board, and the margin around a venue for labels. */
-const SCALE = 2;
-const MARGIN = 140;
+/**
+ * Pixels per metre on the board: big enough that horse tokens at their real spacing fit across a track. `K` scales
+ * the drawing's lines and labels, which were sized for 2 px/m; the margin around a venue holds the labels.
+ */
+const SCALE = 8;
+const K = SCALE / 2;
+const MARGIN = 140 * K;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
-const BAND: Record<Surface, { color: string; width: number }> = {
-  Turf: { color: "#2E9E5B", width: 20 },
-  Dirt: { color: "#C8A15A", width: 16 },
-};
+const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
+/**
+ * Page pixels between two stalls at the gate (1.25 m), whatever the horses' size; tracks are drawn at their real width and a
+ * field too big for one just runs over its edge. Odd stalls stand `STAGGER` (times the horse size) ahead of even ones.
+ */
+export const STALL = 10;
+export const STAGGER = 11;
+/** The page's horse size, from its meta: a multiple of the to-scale disc. Default 2x, so numbers are readable. */
+export function horseScale(editor: Editor) {
+  const v = editor.getCurrentPage().meta.horseSize;
+  return typeof v === "number" && v >= 0.5 && v <= 4 ? v : 2;
+}
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
@@ -76,6 +90,16 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
     if (nx * (s.x - mid[0]!) + ny * (s.y - mid[1]!) < 0) [nx, ny] = [-nx, -ny];
     return { a: px(s.x - nx * half, s.y - ny * half), b: px(s.x + nx * half, s.y + ny * half), out: (m: number) => px(s.x + nx * m, s.y + ny * m) };
   };
+  // The race line runs just inside the inner rail: each point moved `m` metres towards the loop's middle.
+  const inside = (line: [number, number][], m: number) =>
+    line.map(([x, y], i): [number, number] => {
+      const [ax, ay] = line[Math.max(0, i - 1)]!;
+      const [bx, by] = line[Math.min(line.length - 1, i + 1)]!;
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      let [nx, ny] = [-(by - ay) / len, (bx - ax) / len];
+      if (nx * (x - mid[0]!) + ny * (y - mid[1]!) > 0) [nx, ny] = [-nx, -ny];
+      return px(x + nx * m, y + ny * m);
+    });
   const label = (at: [number, number], text: string, size: number, key?: string | number) => (
     <text
       key={key}
@@ -99,16 +123,20 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
     return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color} strokeWidth={width} strokeLinecap="square" />;
   };
 
-  const bands = [...venue.tracks].sort((a, b) => (a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
+  // Every track at its real width, the race's on top; `edge` is its half width in metres.
+  const bandPx = (t: Track) => trackWidth(venue, t) * SCALE;
+  const edge = track ? bandPx(track) / 2 / SCALE : 0;
+  const rail = edge + 1 + (2 * K) / SCALE; // in the infield, 1 m clear of the band, so it never sits under the runners
+  const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
   return (
     <SVGContainer>
       {bands.map((t) => (
-        <g key={t.id} stroke={BAND[t.surface].color} strokeWidth={BAND[t.surface].width * SCALE} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
+        <g key={t.id} stroke={BAND[t.surface]} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
           <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
           {t.chute && <path d={svgPath(t.chute.line.map(([x, y]) => px(x, y)))} strokeLinecap="round" />}
         </g>
       ))}
-      <g stroke="#8A8FA8" strokeWidth={1.5} fill="none">
+      <g stroke="#8A8FA8" strokeWidth={1.5 * K} fill="none">
         {venue.outline.map((line, i) => (
           <path key={i} d={svgPath(line.map(([x, y]) => px(x, y)))} />
         ))}
@@ -117,27 +145,27 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
         <>
           <g fill="none" strokeLinejoin="round" strokeLinecap="round">
             {layout.path.map((line, i) => (
-              <path key={`n${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={NAVY} strokeWidth={11} />
+              <path key={`n${i}`} d={svgPath(inside(line, rail))} stroke={NAVY} strokeWidth={4 * K} />
             ))}
             {layout.path.map((line, i) => (
-              <path key={`y${i}`} d={svgPath(line.map(([x, y]) => px(x, y)))} stroke={YELLOW} strokeWidth={6} />
+              <path key={`y${i}`} d={svgPath(inside(line, rail))} stroke={YELLOW} strokeWidth={2 * K} />
             ))}
           </g>
           {layout.marks.map(({ remaining, spot }) => (
             <g key={remaining}>
-              {bar(spot, 9, 3, NAVY)}
-              {label(across(spot, 0).out(26), String(remaining), 22)}
+              {bar(spot, Math.max(9, edge), 3 * K, NAVY)}
+              {label(across(spot, 0).out(edge + 16), String(remaining), 22 * K)}
             </g>
           ))}
-          {bar(layout.post, 16, 6, NAVY)}
-          {label(across(layout.post, 0).out(42), "เส้นชัย", 32)}
-          {bar(layout.start, 16, 6, NAVY)}
+          {bar(layout.post, Math.max(16, edge + 4), 6 * K, NAVY)}
+          {label(across(layout.post, 0).out(edge + 32), "เส้นชัย", 32 * K)}
+          {bar(layout.start, Math.max(16, edge + 4), 1.5 * K, NAVY)}
           <Arrow from={layout.start} px={px} />
-          {label(across(layout.start, 0).out(42), `ปล่อยตัว ${shape.props.distance}`, 32)}
+          {label(across(layout.start, 0).out(edge + 32), `ปล่อยตัว ${shape.props.distance}`, 32 * K)}
         </>
       )}
-      {label([MARGIN, MARGIN / 2], courseTitle(shape.props), 44)}
-      <text x={MARGIN} y={frameOf(venue).h - 24} fontSize={14} fontFamily={FONT} fill="#8A8FA8">
+      {label([MARGIN, MARGIN / 2], courseTitle(shape.props), 44 * K)}
+      <text x={MARGIN} y={frameOf(venue).h - 24 * K} fontSize={14 * K} fontFamily={FONT} fill="#8A8FA8">
         © OpenStreetMap contributors
       </text>
     </SVGContainer>
@@ -146,11 +174,11 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
 
 /** An arrow head just after the start, pointing the way the race runs. */
 function Arrow({ from, px }: { from: Spot; px: (x: number, y: number) => [number, number] }) {
-  const tip = px(from.x + from.dx * 30, from.y + from.dy * 30);
-  const base = px(from.x + from.dx * 12, from.y + from.dy * 12);
+  const tip = px(from.x + from.dx * 10, from.y + from.dy * 10);
+  const base = px(from.x + from.dx * 4, from.y + from.dy * 4);
   const [ux, uy] = [tip[0] - base[0], tip[1] - base[1]];
   const pts = [tip, [base[0] - uy * 0.6, base[1] + ux * 0.6], [base[0] + uy * 0.6, base[1] - ux * 0.6]];
-  return <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={NAVY} stroke="#FFFFFF" strokeWidth={2} />;
+  return <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={NAVY} stroke="#FFFFFF" strokeWidth={2 * K} />;
 }
 
 /** The course of the race being planned: a locked background picture at the back of the page. */
@@ -212,6 +240,29 @@ export function placeCourse(editor: Editor, props: CourseShape["props"]) {
 }
 
 /**
+ * Page points of the starting gate: `count` stalls across the track at the start, centred on the running line,
+ * stall 1 on the inside, odd and even stalls staggered front and back. Undefined without a course.
+ */
+export function startGate(editor: Editor, count: number): Vec[] | undefined {
+  const course = pageCourse(editor);
+  const venue = course && venueById(course.props.venue);
+  const track = venue && trackFor(venue, course.props.surface as Surface, course.props.distance);
+  if (!track) return;
+  const { start } = raceLayout(track, course.props.distance);
+  const mid = track.line.reduce(([sx, sy], [x, y]) => [sx + x / track.line.length, sy + y / track.line.length], [0, 0]);
+  let [nx, ny] = [-start.dy, start.dx];
+  if (nx * (start.x - mid[0]!) + ny * (start.y - mid[1]!) < 0) [nx, ny] = [-nx, -ny];
+  const { px } = frameOf(venue);
+  const toPage = editor.getShapePageTransform(course);
+  return Array.from({ length: count }, (_, i) => {
+    const m = ((i - (count - 1) / 2) * STALL) / SCALE;
+    // Staggered: odd stalls (1, 3, ...) a disc ahead of even ones, so neighbours don't overlap.
+    const f = ((i % 2 ? -0.5 : 0.5) * STAGGER * horseScale(editor)) / SCALE;
+    return Vec.From(toPage.applyToPoint(Vec.FromArray(px(start.x + nx * m + start.dx * f, start.y + ny * m + start.dy * f))));
+  });
+}
+
+/**
  * Turn everything on the page by `delta` radians round the middle of the course (or of everything, without one),
  * so the course and what is drawn on it stay together.
  */
@@ -219,7 +270,19 @@ export function rotateBoard(editor: Editor, delta: number, mark = true) {
   const shapes = editor.getCurrentPageShapes().filter((s) => s.parentId === editor.getCurrentPageId());
   if (!shapes.length) return;
   if (mark) editor.markHistoryStoppingPoint("rotate board");
-  editor.run(() => editor.rotateShapesBy(shapes, delta, { center: boardCenter(editor) }), { ignoreShapeLock: true });
+  editor.run(
+    () => {
+      editor.rotateShapesBy(shapes, delta, { center: boardCenter(editor) });
+      // Horses move with the board but stay upright, so their numbers and names stay readable.
+      for (const s of shapes) {
+        if (s.type !== "horse") continue;
+        const c = editor.getShapePageBounds(s.id)!.center;
+        const r = editor.getShapeGeometry(s.id).bounds.w / 2;
+        editor.updateShape({ id: s.id, type: "horse", rotation: 0, x: c.x - r, y: c.y - r });
+      }
+    },
+    { ignoreShapeLock: true },
+  );
 }
 const boardCenter = (editor: Editor) => {
   const course = pageCourse(editor);

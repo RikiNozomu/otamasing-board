@@ -17,6 +17,7 @@ import {
   useValue,
 } from "tldraw";
 import { CourseBar } from "./course";
+import { HorseButton } from "./horse";
 import { isHex, nextColors, type ShapeColors } from "./shapes";
 
 /** Drawing colours: the design system's plus a few for marking up races. No red: red is the G1 badge's. */
@@ -88,7 +89,7 @@ function BoardMenu() {
   const canUndo = useValue("can undo", () => editor.getCanUndo(), [editor]);
   const canRedo = useValue("can redo", () => editor.getCanRedo(), [editor]);
   return (
-    <div className="pointer-events-auto flex items-center border-r border-b border-band-alt bg-background">
+    <div className="pointer-events-auto relative flex items-center border-r border-b border-band-alt bg-background">
       {!readonly && (
         <>
           <button type="button" className={btn} title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ" disabled={!canUndo} onClick={() => editor.undo()}>
@@ -100,6 +101,7 @@ function BoardMenu() {
         </>
       )}
       <DefaultPageMenu />
+      <HorseButton className={`${btn} w-auto px-3`} />
     </div>
   );
 }
