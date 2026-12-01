@@ -174,6 +174,22 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
     for (const socket of await this.viewers(roomId)) socket.emit("present", { cursorFadeSec });
   }
 
+  /** People and presentation viewers connected, by room id. */
+  async online(): Promise<Map<string, number>> {
+    const count = new Map<string, number>();
+    for (const socket of await this.io.fetchSockets()) if (socket.data.roomId) count.set(socket.data.roomId, (count.get(socket.data.roomId) ?? 0) + 1);
+    return count;
+  }
+
+  /** The account was suspended: close its sockets in every room. */
+  async kickUser(userId: string) {
+    for (const socket of await this.io.fetchSockets()) {
+      if (socket.data.user?.id !== userId) continue;
+      socket.emit("kicked", { reason: "suspended" });
+      socket.disconnect(true);
+    }
+  }
+
   /** Send someone (or everyone, when the room is deleted) out of the room. */
   async kick(roomId: string, reason: "banned" | "deleted", userId?: string) {
     for (const socket of await this.io.in(roomId).fetchSockets()) {

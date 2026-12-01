@@ -1,4 +1,5 @@
 import type { Me } from "@board/shared/auth";
+import type { KickReason } from "@board/shared/board";
 import { useMemo, useState } from "react";
 import { atom, createUserId, Tldraw, type TLUserPreferences, UserRecordType } from "tldraw";
 import "tldraw/tldraw.css";
@@ -28,7 +29,7 @@ type Props = {
   roomId: string;
   me: Me;
   onAccess: (canEdit: boolean) => void;
-  onKicked: (reason: "banned" | "deleted" | "closed") => void;
+  onKicked: (reason: KickReason) => void;
 };
 
 /** The room's live tldraw board. */

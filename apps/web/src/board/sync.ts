@@ -1,4 +1,4 @@
-import type { BoardRecord, BoardRecords, ClientEvents, ServerEvents } from "@board/shared/board";
+import type { BoardRecord, BoardRecords, ClientEvents, KickReason, ServerEvents } from "@board/shared/board";
 import { io, type Socket } from "socket.io-client";
 import { atom, createPresenceStateDerivation, createUserId, type Editor, InstancePresenceRecordType, type TLPageId, react, type Signal, type TLRecord, type TLUser } from "tldraw";
 import { Pending } from "./pending";
@@ -9,7 +9,7 @@ export type BoardStatus = "connecting" | "online" | "offline";
 type Callbacks = {
   onStatus: (s: BoardStatus) => void;
   onAccess?: (canEdit: boolean) => void;
-  onKicked: (reason: "banned" | "deleted" | "closed") => void;
+  onKicked: (reason: KickReason) => void;
   onError: (message: string) => void;
   /** Presentation view: the room's name and how long an idle cursor stays. */
   onPresent?: (m: { name?: string; cursorFadeSec: number }) => void;

@@ -41,6 +41,9 @@ export type JoinReply = { ok: true; records: BoardRecords; canEdit: boolean; can
 export type WatchReply = { ok: true; records: BoardRecords; peers: Peers; name: string; cursorFadeSec: number } | { ok: false; error: string };
 
 /** Server → client. A diff goes to everyone in the room, its sender too, in the order the server stored it. */
+/** Why the server sent someone out: banned from the room, the room deleted, the presentation closed, or the account suspended. */
+export type KickReason = "banned" | "deleted" | "closed" | "suspended";
+
 export type ServerEvents = {
   diff: (m: BoardDiff & { from: string }) => void;
   /** The whole board again, after the server refused this client's edit. */
@@ -52,7 +55,7 @@ export type ServerEvents = {
   /** The owner changed the presentation's settings (to presentation viewers). */
   present: (m: { cursorFadeSec: number }) => void;
   /** Banned, the room was deleted, or (to presentation viewers) the presentation was turned off or its link replaced. */
-  kicked: (m: { reason: "banned" | "deleted" | "closed" }) => void;
+  kicked: (m: { reason: KickReason }) => void;
 };
 
 export type ClientEvents = {

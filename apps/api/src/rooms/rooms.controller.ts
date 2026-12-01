@@ -7,6 +7,7 @@ import { toPerson } from "../auth/person.js";
 import { parseBody } from "../common/zod.js";
 import { BoardGateway } from "../board/board.gateway.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { AuditService, inRoom } from "../admin/audit.service.js";
 import { RoomsService } from "./rooms.service.js";
 
 const PERSON = { select: { id: true, username: true, displayName: true, avatarAt: true } } as const;
@@ -17,6 +18,7 @@ export class RoomsController {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(RoomsService) private readonly rooms: RoomsService,
     @Inject(BoardGateway) private readonly board: BoardGateway,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   /** The rooms this user owns or was invited to, latest activity first. */
@@ -62,43 +64,54 @@ export class RoomsController {
   @Delete(":id")
   @HttpCode(204)
   async remove(@CurrentUser() user: User, @Param("id") id: string) {
-    await this.rooms.ownerAccess(id, user);
+    const { room } = await this.rooms.ownerAccess(id, user);
     await this.prisma.db.room.delete({ where: { id } });
     await this.board.kick(id, "deleted");
+    await this.audit.record(user, "room.delete", `"${room.name}"`);
   }
 
   /** Add someone by username. A banned user must be unbanned first. */
   @Post(":id/members")
   async invite(@CurrentUser() user: User, @Param("id") id: string, @Body() body: unknown): Promise<RoomDetail> {
-    await this.rooms.ownerAccess(id, user);
+    const { room } = await this.rooms.ownerAccess(id, user);
     const { username } = parseBody(inviteBody, body);
     const invitee = await this.prisma.db.user.findUnique({ where: { username } });
     if (!invitee) throw new NotFoundException("ไม่พบผู้ใช้ชื่อนี้");
     const existing = await this.prisma.db.roomMember.findUnique({ where: { roomId_userId: { roomId: id, userId: invitee.id } } });
     if (existing?.banned) throw new ConflictException("ผู้ใช้นี้ถูกแบนจากห้อง ปลดแบนก่อนจึงจะเชิญได้");
-    if (!existing) await this.prisma.db.roomMember.create({ data: { roomId: id, userId: invitee.id } });
+    if (!existing) {
+      await this.prisma.db.roomMember.create({ data: { roomId: id, userId: invitee.id } });
+      await this.audit.record(user, "member.invite", inRoom(invitee.username, room.name));
+    }
     return this.detail(id, user);
   }
 
   /** Ban a member: they leave the room and can't come back by link or invite until unbanned. */
   @Post(":id/bans/:userId")
   async ban(@CurrentUser() user: User, @Param("id") id: string, @Param("userId") userId: string): Promise<RoomDetail> {
-    await this.rooms.ownerAccess(id, user);
+    const { room } = await this.rooms.ownerAccess(id, user);
     if (userId === user.id) throw new BadRequestException("แบนตัวเองไม่ได้");
+    const target = await this.prisma.db.user.findUnique({ where: { id: userId } });
+    if (!target) throw new NotFoundException("ไม่พบผู้ใช้นี้");
     await this.prisma.db.roomMember.upsert({
       where: { roomId_userId: { roomId: id, userId } },
       create: { roomId: id, userId, banned: true },
       update: { banned: true },
     });
     await this.board.kick(id, "banned", userId);
+    await this.audit.record(user, "member.ban", inRoom(target.username, room.name));
     return this.detail(id, user);
   }
 
   /** Lift a ban. The user is not a member again until invited. */
   @Delete(":id/bans/:userId")
   async unban(@CurrentUser() user: User, @Param("id") id: string, @Param("userId") userId: string): Promise<RoomDetail> {
-    await this.rooms.ownerAccess(id, user);
-    await this.prisma.db.roomMember.deleteMany({ where: { roomId: id, userId, banned: true } });
+    const { room } = await this.rooms.ownerAccess(id, user);
+    const lifted = await this.prisma.db.roomMember.findFirst({ where: { roomId: id, userId, banned: true }, include: { user: true } });
+    if (lifted) {
+      await this.prisma.db.roomMember.delete({ where: { roomId_userId: { roomId: id, userId } } });
+      await this.audit.record(user, "member.unban", inRoom(lifted.user.username, room.name));
+    }
     return this.detail(id, user);
   }
 

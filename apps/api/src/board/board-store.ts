@@ -19,6 +19,8 @@ export class BoardStore {
   private readonly log = new Logger(BoardStore.name);
   /** One queue per room, so a load, an edit and a flush of the same board never interleave. */
   private readonly queues = new Map<string, Promise<unknown>>();
+  /** When the last flush round finished; null until the first one since the api started. */
+  lastFlushAt: Date | null = null;
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -94,6 +96,14 @@ export class BoardStore {
     for (const roomId of await this.redis.client.smembers(DIRTY)) {
       await this.lock(roomId, () => this.flush(roomId)).catch((e: unknown) => this.log.error(`flush ${roomId} failed`, e as Error));
     }
+    this.lastFlushAt = new Date();
+  }
+
+  /** Boards held in Redis, and the rooms whose edits wait for the next flush. */
+  async status() {
+    let live = 0;
+    for await (const keys of this.redis.client.scanStream({ match: "board:*", count: 500 })) live += (keys as string[]).filter((k) => k !== DIRTY).length;
+    return { liveBoards: live, unsaved: new Set(await this.redis.client.smembers(DIRTY)) };
   }
 }
 

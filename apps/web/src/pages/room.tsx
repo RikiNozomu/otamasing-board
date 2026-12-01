@@ -71,7 +71,7 @@ export function RoomPage() {
                 onKicked={(reason) => {
                   lastRoom.clear();
                   setRoom(null);
-                  setError(reason === "banned" ? "คุณถูกแบนจากห้องนี้" : "ห้องนี้ถูกลบแล้ว");
+                  setError(reason === "banned" ? "คุณถูกแบนจากห้องนี้" : reason === "suspended" ? "บัญชีนี้ถูกระงับ" : "ห้องนี้ถูกลบแล้ว");
                 }}
               />
             )}
