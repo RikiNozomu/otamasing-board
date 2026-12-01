@@ -54,6 +54,7 @@ test("a view-only member can watch but not draw, and a banned member is sent out
 
   await owner.page.request.patch(`/api/rooms/${roomId}`, { data: { membersCanEdit: false } });
   await expect(guest.page.getByText("ดูอย่างเดียว")).toBeVisible();
+  await expect(guest.page.getByRole("navigation", { name: "เครื่องมือ" }).getByRole("button")).toHaveCount(3); // select, hand, laser
   await drawRectangle(guest.page);
   await drawRectangle(owner.page);
   await expect(guest.page.locator(".tl-shape")).toHaveCount(1);
@@ -62,4 +63,34 @@ test("a view-only member can watch but not draw, and a banned member is sent out
   const guestId = (await (await guest.page.request.get("/api/me")).json()).id;
   await owner.page.request.post(`/api/rooms/${roomId}/bans/${guestId}`);
   await expect(guest.page.getByRole("alert")).toContainText("คุณถูกแบนจากห้องนี้");
+});
+
+test("the style panel colours, locks and orders shapes, and others see the colours", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "drawing with a mouse; the desktop run covers the style panel");
+  const owner = await newUser(browser);
+  const guest = await newUser(browser);
+  const roomId = await createRoom(owner.page, "Colours");
+  await owner.page.request.post(`/api/rooms/${roomId}/members`, { data: { username: guest.username } });
+  await guest.page.goto(`/rooms/${roomId}`);
+  await boardReady(owner.page);
+  await boardReady(guest.page);
+
+  await drawRectangle(owner.page); // a new shape stays selected
+  const panel = owner.page.getByRole("complementary", { name: "สีและรูปแบบ" });
+  await panel.getByRole("button", { name: "สีเส้น #2F6FE0" }).click();
+  await panel.getByRole("button", { name: "สีพื้น #FFED0D" }).click();
+  await expect(panel.getByRole("button", { name: "สีพื้น #FFED0D" })).toHaveAttribute("aria-pressed", "true");
+  for (const page of [owner.page, guest.page]) {
+    await expect(page.locator('.tl-shape [stroke="#2F6FE0"]').first()).toBeAttached();
+    await expect(page.locator('.tl-shape [fill="#FFED0D"]').first()).toBeAttached();
+  }
+
+  await panel.getByRole("button", { name: "ไว้หลังสุด" }).click();
+  await panel.getByRole("button", { name: "ทำสำเนา" }).click();
+  await expect(guest.page.locator(".tl-shape")).toHaveCount(2);
+
+  await panel.getByRole("button", { name: "ล็อก", exact: true }).click(); // locks the copy and lets go of it
+  const unlock = panel.getByRole("button", { name: "ปลดล็อกทั้งหมด (1)" });
+  await unlock.click();
+  await expect(unlock).toHaveCount(0);
 });

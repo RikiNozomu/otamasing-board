@@ -2,7 +2,9 @@ import type { Me } from "@board/shared/auth";
 import { useMemo, useState } from "react";
 import { atom, createUserId, Tldraw, type TLUserPreferences, UserRecordType } from "tldraw";
 import "tldraw/tldraw.css";
+import { boardShapeUtils, stampNextColors } from "./shapes";
 import { type BoardStatus, syncBoard } from "./sync";
+import { boardComponents } from "./toolbar";
 
 /** Cursor colours, picked by user id so a person keeps theirs. No reds: red is the G1 badge's. */
 const CURSOR_COLORS = ["#FF802B", "#F0A30A", "#9D5BD2", "#7B66DC", "#4465E9", "#02B1CC", "#11B3A3", "#39B178", "#E34BA9"];
@@ -44,7 +46,16 @@ export function Board({ roomId, me, onAccess, onKicked }: Props) {
         licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
         user={user}
         users={users}
-        onMount={(editor) => syncBoard(editor, roomId, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError })}
+        shapeUtils={boardShapeUtils}
+        components={boardComponents}
+        onMount={(editor) => {
+          const stopStamp = stampNextColors(editor);
+          const stopSync = syncBoard(editor, roomId, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError });
+          return () => {
+            stopStamp();
+            stopSync();
+          };
+        }}
       />
       {status !== "online" && (
         <div role="status" className="pointer-events-none absolute inset-x-0 top-14 z-[400] flex justify-center">
