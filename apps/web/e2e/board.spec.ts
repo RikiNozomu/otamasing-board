@@ -208,8 +208,25 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await expect(panel.getByRole("list", { name: "รายชื่อม้า" }).getByRole("listitem")).toHaveText([/Masquerade Ball/, /Calandagan/, /Croix du Nord/]);
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("background-color", "rgb(123, 63, 191)");
 
+  // Jockeys and flags only, then no flags.
+  await panel.getByRole("checkbox", { name: "ชื่อม้า" }).uncheck();
+  await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
+  await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toBeAttached();
+  await expect(guest.page.locator(".tl-shape img")).toHaveCount(3);
+  await panel.getByLabel("ธงชาติ").uncheck();
+  await expect(guest.page.locator(".tl-shape img")).toHaveCount(0);
+  await panel.getByRole("checkbox", { name: "ชื่อม้า" }).check();
+
+  // The label can sit on any side of the disc.
+  await panel.getByRole("radio", { name: "ซ้าย" }).check();
+  const disc = (await owner.page.locator('[data-horse="2"]').boundingBox())!;
+  const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
+  expect(tag.x + tag.width).toBeLessThan(disc.x);
+  await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "32px");
+
   // Labels off: the names leave the board but stay in the list.
-  await panel.getByLabel("ป้ายชื่อ").selectOption("off");
+  await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("off");
   await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
 
   // Turning the board moves the horses with it but keeps them upright.

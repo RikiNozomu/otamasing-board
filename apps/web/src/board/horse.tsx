@@ -1,9 +1,9 @@
 import { venueByName } from "@board/shared/courses";
 import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberScheme, SCHEME_TH, schemeColors } from "@board/shared/horses";
-import { type ChangeEvent, type FormEvent, useState } from "react";
+import { type ChangeEvent, type CSSProperties, type FormEvent, useState } from "react";
 import { Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
-import { pageCourse, placeCourse, startGate } from "./course";
+import { pageCourse, placeCourse, STALL, startGate } from "./course";
 import { FLAGS } from "./flags";
 
 declare module "tldraw" {
@@ -17,20 +17,47 @@ const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
 export type HorseShape = TLShape<"horse">;
 type HorseProps = HorseShape["props"];
 
-/** Token size and the gap between stalls at the gate, in page pixels. */
+/** Token size in page pixels. */
 const SIZE = 30;
-const GAP = 34;
 
 export type LabelMode = "on" | "off" | "hover";
 const LABEL_TH: Record<LabelMode, string> = { on: "แสดงตลอด", hover: "เมื่อชี้/เลือก", off: "ซ่อน" };
 /** Per-page horse settings, kept in the page's meta so everyone in the room sees the same. */
-export type HorseSettings = { numberScheme: NumberScheme; labels: LabelMode };
+export type LabelSide = "right" | "left" | "top" | "bottom";
+const SIDE_TH: Record<LabelSide, string> = { right: "ขวา", left: "ซ้าย", top: "บน", bottom: "ล่าง" };
+/** Where the label sits round the disc. */
+const SIDE_STYLE: Record<LabelSide, { className: string; style: CSSProperties }> = {
+  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: { left: SIZE + 4 } },
+  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: { right: SIZE + 4 } },
+  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { bottom: SIZE + 4 } },
+  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { top: SIZE + 4 } },
+};
+export type HorseSettings = {
+  numberScheme: NumberScheme;
+  labels: LabelMode;
+  side: LabelSide;
+  showName: boolean;
+  showJockey: boolean;
+  showFlags: boolean;
+  /** Label size, 1 = 16 px names. */
+  labelSize: number;
+};
+const SHOW: [key: "showName" | "showJockey" | "showFlags", label: string][] = [
+  ["showName", "ชื่อม้า"],
+  ["showJockey", "จ็อกกี้"],
+  ["showFlags", "ธงชาติ"],
+];
 
 export function horseSettings(editor: Editor): HorseSettings {
   const meta = editor.getCurrentPage().meta as Partial<HorseSettings>;
   return {
     numberScheme: NUMBER_SCHEMES.includes(meta.numberScheme as NumberScheme) ? meta.numberScheme! : "jp",
     labels: meta.labels === "off" || meta.labels === "hover" ? meta.labels : "on",
+    side: meta.side && meta.side in SIDE_TH ? meta.side : "right",
+    showName: meta.showName !== false,
+    showJockey: meta.showJockey !== false,
+    showFlags: meta.showFlags !== false,
+    labelSize: typeof meta.labelSize === "number" && meta.labelSize >= 0.5 && meta.labelSize <= 3 ? meta.labelSize : 1,
   };
 }
 
@@ -45,9 +72,13 @@ function colorsOf(p: HorseProps, scheme: NumberScheme, field: number) {
   return isHex(p.bg) ? { bg: p.bg, fg: isHex(p.fg) ? p.fg : "#FFFFFF", edge: isHex(p.edge) ? p.edge : p.bg } : schemeColors(scheme, p.number, field);
 }
 
+/** A thin white edge round the label's text instead of a background, so the track shows through. */
+const OUTLINE = ["-1px -1px", "1px -1px", "-1px 1px", "1px 1px", "0 -1px", "0 1px", "-1px 0", "1px 0"].map((o) => `${o} 0 #fff`).join(", ");
+
+/** A flag the height of the text around it. */
 function Flag({ code }: { code: string }) {
   const src = FLAGS[code];
-  return src ? <img src={src} alt={code} width={16} height={12} className="inline-block h-3 w-4 shrink-0 border border-black/20" /> : null;
+  return src ? <img src={src} alt={code} className="inline-block h-[0.75em] w-[1em] shrink-0 border border-black/20" /> : null;
 }
 
 function HorseToken({ shape }: { shape: HorseShape }) {
@@ -57,7 +88,10 @@ function HorseToken({ shape }: { shape: HorseShape }) {
   const near = useValue("horse hovered", () => editor.getHoveredShapeId() === shape.id || editor.getSelectedShapeIds().includes(shape.id), [editor, shape.id]);
   const p = shape.props;
   const c = colorsOf(p, settings.numberScheme, field);
-  const showLabel = p.name && (settings.labels === "on" || (settings.labels === "hover" && near));
+  const name = settings.showName && p.name;
+  const jockey = settings.showJockey && p.jockey;
+  const showLabel = (name || jockey) && (settings.labels === "on" || (settings.labels === "hover" && near));
+  const flag = (code: string) => settings.showFlags && <Flag code={code} />;
   return (
     <HTMLContainer>
       <div
@@ -68,15 +102,20 @@ function HorseToken({ shape }: { shape: HorseShape }) {
         {p.number}
       </div>
       {showLabel && (
-        <div className="pointer-events-none absolute top-1/2 grid -translate-y-1/2 gap-0.5 bg-white/90 px-1.5 py-0.5 whitespace-nowrap text-navy shadow" style={{ left: SIZE + 4 }}>
-          <span className="flex items-center gap-1 font-display text-base leading-tight font-bold">
-            <Flag code={p.horseCountry} />
-            {p.name}
-          </span>
-          {p.jockey && (
-            <span className="flex items-center gap-1 text-xs leading-tight">
-              <Flag code={p.jockeyCountry} />
-              {p.jockey}
+        <div
+          className={`pointer-events-none absolute grid gap-0.5 whitespace-nowrap text-navy ${SIDE_STYLE[settings.side].className}`}
+          style={{ ...SIDE_STYLE[settings.side].style, fontSize: 16 * settings.labelSize, textShadow: OUTLINE }}
+        >
+          {name && (
+            <span className="flex items-center gap-[0.25em] font-display text-[1em] leading-tight font-bold">
+              {flag(p.horseCountry)}
+              {name}
+            </span>
+          )}
+          {jockey && (
+            <span className="flex items-center gap-[0.25em] text-[0.75em] leading-tight">
+              {flag(p.jockeyCountry)}
+              {jockey}
             </span>
           )}
         </div>
@@ -129,10 +168,10 @@ export class HorseShapeUtil extends ShapeUtil<HorseShape> {
 
 /** Where stall `i` (from 0) is: at the course's gate, else in a row across the middle of the screen. */
 function stalls(editor: Editor, count: number): Vec[] {
-  const gate = startGate(editor, count, GAP);
+  const gate = startGate(editor, count);
   if (gate) return gate;
   const c = editor.getViewportPageBounds().center;
-  return Array.from({ length: count }, (_, i) => new Vec(c.x + (i - (count - 1) / 2) * GAP, c.y));
+  return Array.from({ length: count }, (_, i) => new Vec(c.x + (i - (count - 1) / 2) * STALL, c.y));
 }
 
 /** Replace the page's horses with a race's runners, lined up at the gate; puts the race's course down first if the page has none. */
@@ -355,6 +394,36 @@ function HorsePanel() {
               </select>
             </Field>
           </div>
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+            <legend className="mb-1 text-sm font-medium text-ink">ป้ายชื่ออยู่ด้าน</legend>
+            {(Object.keys(SIDE_TH) as LabelSide[]).map((side) => (
+              <label key={side} className="flex items-center gap-2 text-sm text-ink">
+                <input type="radio" name="label-side" checked={settings.side === side} onChange={() => setSetting({ side })} className="accent-royal" />
+                {SIDE_TH[side]}
+              </label>
+            ))}
+          </fieldset>
+          <label className="grid gap-1 text-sm font-medium text-ink">
+            ขนาดป้ายชื่อ {Math.round(settings.labelSize * 100)}%
+            <input
+              type="range"
+              min={50}
+              max={300}
+              step={10}
+              value={Math.round(settings.labelSize * 100)}
+              onChange={(e) => setSetting({ labelSize: Number(e.currentTarget.value) / 100 })}
+              className="accent-royal"
+            />
+          </label>
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+            <legend className="mb-1 text-sm font-medium text-ink">ป้ายชื่อแสดง</legend>
+            {SHOW.map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-sm text-ink">
+                <input type="checkbox" checked={settings[key]} onChange={(e) => setSetting({ [key]: e.currentTarget.checked })} className="accent-royal" />
+                {label}
+              </label>
+            ))}
+          </fieldset>
           <ImportBox />
         </div>
       )}

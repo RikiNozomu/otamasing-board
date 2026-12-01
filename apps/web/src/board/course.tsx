@@ -4,6 +4,7 @@ import {
   raceLayout,
   type Spot,
   type Surface,
+  type Track,
   trackFor,
   type Venue,
   venueBounds,
@@ -41,6 +42,8 @@ const BAND: Record<Surface, { color: string; width: number }> = {
   Turf: { color: "#2E9E5B", width: 20 },
   Dirt: { color: "#C8A15A", width: 16 },
 };
+/** Page pixels between two stalls at the gate: the race's track is drawn wide enough for every runner abreast. */
+export const STALL = 34;
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
@@ -63,6 +66,8 @@ export function courseTitle(p: CourseShape["props"]) {
 }
 
 function CourseSvg({ shape }: { shape: CourseShape }) {
+  const editor = useEditor();
+  const field = useValue("runners", () => editor.getCurrentPageShapes().filter((s) => s.type === "horse").length, [editor]);
   const venue = venueById(shape.props.venue);
   if (!venue) return null;
   const { px } = frameOf(venue);
@@ -99,11 +104,14 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
     return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color} strokeWidth={width} strokeLinecap="square" />;
   };
 
-  const bands = [...venue.tracks].sort((a, b) => (a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
+  // The race's track goes on top, wide enough for the page's runners abreast; `edge` is its half width in metres.
+  const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * STALL + 16 : 0);
+  const edge = track ? bandPx(track) / 2 / SCALE : 0;
+  const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
   return (
     <SVGContainer>
       {bands.map((t) => (
-        <g key={t.id} stroke={BAND[t.surface].color} strokeWidth={BAND[t.surface].width * SCALE} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
+        <g key={t.id} stroke={BAND[t.surface].color} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
           <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
           {t.chute && <path d={svgPath(t.chute.line.map(([x, y]) => px(x, y)))} strokeLinecap="round" />}
         </g>
@@ -125,15 +133,15 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
           </g>
           {layout.marks.map(({ remaining, spot }) => (
             <g key={remaining}>
-              {bar(spot, 9, 3, NAVY)}
-              {label(across(spot, 0).out(26), String(remaining), 22)}
+              {bar(spot, Math.max(9, edge), 3, NAVY)}
+              {label(across(spot, 0).out(edge + 16), String(remaining), 22)}
             </g>
           ))}
-          {bar(layout.post, 16, 6, NAVY)}
-          {label(across(layout.post, 0).out(42), "เส้นชัย", 32)}
-          {bar(layout.start, 16, 6, NAVY)}
+          {bar(layout.post, Math.max(16, edge + 4), 6, NAVY)}
+          {label(across(layout.post, 0).out(edge + 32), "เส้นชัย", 32)}
+          {bar(layout.start, Math.max(16, edge + 4), 6, NAVY)}
           <Arrow from={layout.start} px={px} />
-          {label(across(layout.start, 0).out(42), `ปล่อยตัว ${shape.props.distance}`, 32)}
+          {label(across(layout.start, 0).out(edge + 32), `ปล่อยตัว ${shape.props.distance}`, 32)}
         </>
       )}
       {label([MARGIN, MARGIN / 2], courseTitle(shape.props), 44)}
@@ -212,10 +220,10 @@ export function placeCourse(editor: Editor, props: CourseShape["props"]) {
 }
 
 /**
- * Page points of the starting gate: stall 1 on the running line at the start, the rest abreast outward, `gap`
- * page pixels apart. Undefined without a course.
+ * Page points of the starting gate: `count` stalls abreast across the track at the start, centred on the running
+ * line, stall 1 on the inside. Undefined without a course.
  */
-export function startGate(editor: Editor, count: number, gap: number): Vec[] | undefined {
+export function startGate(editor: Editor, count: number): Vec[] | undefined {
   const course = pageCourse(editor);
   const venue = course && venueById(course.props.venue);
   const track = venue && trackFor(venue, course.props.surface as Surface, course.props.distance);
@@ -227,7 +235,7 @@ export function startGate(editor: Editor, count: number, gap: number): Vec[] | u
   const { px } = frameOf(venue);
   const toPage = editor.getShapePageTransform(course);
   return Array.from({ length: count }, (_, i) => {
-    const m = ((i + 0.5) * gap) / SCALE;
+    const m = ((i - (count - 1) / 2) * STALL) / SCALE;
     return Vec.From(toPage.applyToPoint(Vec.FromArray(px(start.x + nx * m, start.y + ny * m))));
   });
 }
