@@ -16,8 +16,8 @@ export interface Chute {
   length: number;
   /** Its centre line, from the far end to the loop. */
   line: Point[];
-  /** Race distances that start up this chute whatever the arithmetic says (Morioka's mile, Tokyo's pockets). */
-  distances?: number[];
+  /** The race distances that start up it (from the course maps on japanracing.jp). */
+  distances: number[];
   /** What it is laid with, when not the track's surface (Tokyo's dirt mile starts on the turf). */
   surface?: Surface;
 }
@@ -30,7 +30,7 @@ export interface Track {
   /** The running line: a closed loop in running order, from the post. */
   line: Point[];
   chutes?: Chute[];
-  /** Distances run on this track, to pick it over another of the same surface (inner or outer course). */
+  /** The distances raced on this track, from the venue's course map on japanracing.jp; the picker offers these. */
   distances?: number[];
 }
 export interface Venue {
@@ -84,30 +84,6 @@ export function trackFor(venue: Venue, surface: Surface, distance: number): Trac
   return same.find((t) => t.distances?.includes(distance)) ?? same[0];
 }
 
-/** Distances graded (G1–G3) and Jpn races are run over, per venue and surface, offered first in the picker. */
-export const GRADED_DISTANCES: Record<string, Partial<Record<Surface, number[]>>> = {
-  tokyo: { Turf: [1400, 1600, 1800, 2000, 2400, 2500, 3400], Dirt: [1400, 1600] },
-  nakayama: { Turf: [1200, 1600, 1800, 2000, 2200, 2500, 3600], Dirt: [1200, 1800] },
-  kyoto: { Turf: [1200, 1400, 1600, 1800, 2000, 2200, 2400, 3000, 3200], Dirt: [1200, 1800, 1900] },
-  hanshin: { Turf: [1200, 1400, 1600, 1800, 2000, 2200, 2400, 3000], Dirt: [1400, 1800, 2000] },
-  chukyo: { Turf: [1200, 1400, 1600, 2000, 2200], Dirt: [1200, 1400, 1800, 1900] },
-  ohi: { Dirt: [1200, 1800, 2000] },
-  kawasaki: { Dirt: [1400, 1600, 2100] },
-  funabashi: { Dirt: [1600, 1800, 2400] },
-  urawa: { Dirt: [1400, 2000] },
-  morioka: { Dirt: [1200, 1600, 1800, 2000] },
-  kanazawa: { Dirt: [1400, 2100] },
-  sapporo: { Turf: [1200, 1800, 2000], Dirt: [1700] },
-  hakodate: { Turf: [1200, 2000] },
-  fukushima: { Turf: [1800, 2000] },
-  niigata: { Turf: [1600, 2000], Dirt: [1800] },
-  kokura: { Turf: [1200, 1800, 2000] },
-  sonoda: { Dirt: [1400, 1870] },
-  kochi: { Dirt: [1400] },
-  saga: { Dirt: [1400, 1800, 2000] },
-  mombetsu: { Dirt: [1200, 1800, 2000] },
-};
-
 export interface RacePreset {
   name: string;
   venue: string;
@@ -156,16 +132,9 @@ export const wrap = (s: number, length: number) => ((s % length) + length) % len
 
 /** The chute a race starts up, and the metres it runs there before it reaches the loop. */
 export function chuteFor(track: Pick<Track, "length" | "chutes">, distance: number): { chute: Chute; run: number } | undefined {
-  const chutes = track.chutes ?? [];
-  const listed = chutes.find((c) => c.distances?.includes(distance));
-  if (listed) {
-    const run = distance - (track.length - listed.join);
-    return run > 0 ? { chute: listed, run } : undefined;
-  }
-  for (const chute of chutes) {
-    const run = chute.join - wrap(-distance, track.length);
-    if (run > 0 && run <= chute.length * 1.05) return { chute, run };
-  }
+  const chute = track.chutes?.find((c) => c.distances.includes(distance));
+  const run = chute && wrap(distance - track.length + chute.join, track.length);
+  return chute && run ? { chute, run } : undefined;
 }
 
 /** The race's path on the loop in running order, as [from, to] pieces inside 0..length (laps and all). */

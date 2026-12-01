@@ -1,5 +1,4 @@
 import {
-  GRADED_DISTANCES,
   RACE_PRESETS,
   raceLayout,
   type Spot,
@@ -25,7 +24,7 @@ import {
   useValue,
   Vec,
 } from "tldraw";
-import { Button, Field, Input } from "../components/ui";
+import { Button, Field } from "../components/ui";
 
 declare module "tldraw" {
   interface TLGlobalShapePropsMap {
@@ -112,8 +111,20 @@ export function courseTitle(p: CourseShape["props"]) {
   const venue = venueById(p.venue);
   if (!venue) return "ยังไม่ได้เลือกสนาม";
   const track = courseTrack(venue, p);
+  return `${venue.name} · ${runLabel(venue, p.surface as Surface, p.distance, track)}`;
+}
+
+/** "หญ้า 2500 ม. วงใน": surface, distance, and the loop where the venue has two of that surface. */
+function runLabel(venue: Venue, surface: Surface, distance: number, track?: Track) {
   const loop = track ? loopName(venue, track) : "";
-  return `${venue.name} · ${SURFACE_TH[p.surface as Surface] ?? p.surface}${loop ? ` ${loop}` : ""} ${p.distance} ม.`;
+  return `${SURFACE_TH[surface] ?? surface} ${distance} ม.${loop ? ` ${loop}` : ""}`;
+}
+
+/** Every race a venue runs, from its course map: turf first, then by distance. Values are "track:distance". */
+function runsAt(venue: Venue) {
+  return venue.tracks
+    .flatMap((t) => (t.distances ?? []).map((d) => ({ value: `${t.id}:${d}`, track: t, distance: d, label: runLabel(venue, t.surface, d, t) })))
+    .sort((a, b) => a.track.surface.localeCompare(b.track.surface, "en", { sensitivity: "base" }) * -1 || a.distance - b.distance || a.label.localeCompare(b.label));
 }
 
 /** Just the tracks, the finish, the start and a thin dashed line every 200 m. */
@@ -400,31 +411,24 @@ const select = "h-10 w-full border border-band-alt bg-background px-2 text-base 
 function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onDone: () => void }) {
   const editor = useEditor();
   const [venueId, setVenueId] = useState(current?.venue ?? "tokyo");
-  const [surface, setSurface] = useState<Surface>((current?.surface as Surface) ?? "Turf");
-  const [distance, setDistance] = useState(String(current?.distance ?? 2400));
-  const [loop, setLoop] = useState(current?.track ?? "");
+  const [run, setRun] = useState(() => {
+    const v = current && venueById(current.venue);
+    return v ? `${courseTrack(v, current)?.id}:${current.distance}` : "turf:2400";
+  });
   const venue = venueById(venueId)!;
-  const surfaces = [...new Set(venue.tracks.map((t) => t.surface))];
-  const shownSurface = surfaces.includes(surface) ? surface : surfaces[0]!;
-  const suggested = GRADED_DISTANCES[venueId]?.[shownSurface] ?? [];
-  const metres = Number(distance);
-  const valid = Number.isInteger(metres) && metres >= 800 && metres <= 4300;
-  const loops = venue.tracks.filter((t) => t.surface === shownSurface);
-  const auto = trackFor(venue, shownSurface, metres);
-  const shownLoop = loops.some((t) => t.id === loop) ? loop : "";
+  const runs = runsAt(venue);
+  const shown = runs.find((r) => r.value === run) ?? runs[0]!;
 
   function pickRace(name: string) {
     const p = RACE_PRESETS.find((r) => r.name === name);
-    if (!p) return;
+    const v = p && venueById(p.venue);
+    if (!p || !v) return;
     setVenueId(p.venue);
-    setSurface(p.surface);
-    setDistance(String(p.distance));
-    setLoop("");
+    setRun(`${trackFor(v, p.surface, p.distance)?.id}:${p.distance}`);
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!valid) return;
-    placeCourse(editor, { venue: venueId, surface: shownSurface, distance: metres, track: shownLoop || undefined });
+    placeCourse(editor, { venue: venueId, surface: shown.track.surface, distance: shown.distance, track: shown.track.id });
     onDone();
   }
 
@@ -451,39 +455,17 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
           ))}
         </select>
       </Field>
-      <fieldset className="grid gap-1">
-        <legend className="mb-1 text-sm font-medium text-ink">พื้น</legend>
-        <div className="flex gap-4">
-          {surfaces.map((s) => (
-            <label key={s} className="flex items-center gap-2">
-              <input type="radio" name="surface" checked={s === shownSurface} onChange={() => setSurface(s)} className="accent-royal" />
-              {SURFACE_TH[s]}
-            </label>
+      <Field label="ระยะ">
+        <select className={select} value={shown.value} onChange={(e) => setRun(e.currentTarget.value)}>
+          {runs.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
           ))}
-        </div>
-      </fieldset>
-      <Field label="ระยะ (เมตร)" hint={suggested.length ? `ระยะเรซ grade: ${suggested.join(", ")}` : undefined}>
-        <Input type="number" min={800} max={4300} step={100} list="course-distances" value={distance} onChange={(e) => setDistance(e.currentTarget.value)} required />
-        <datalist id="course-distances">
-          {suggested.map((d) => (
-            <option key={d} value={d} />
-          ))}
-        </datalist>
+        </select>
       </Field>
-      {loops.length > 1 && (
-        <Field label="ลู่">
-          <select className={select} value={shownLoop} onChange={(e) => setLoop(e.currentTarget.value)}>
-            <option value="">อัตโนมัติตามระยะ{auto ? ` (${loopName(venue, auto)})` : ""}</option>
-            {loops.map((t) => (
-              <option key={t.id} value={t.id}>
-                {loopName(venue, t)}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
       <div className="flex gap-2">
-        <Button type="submit" disabled={!valid}>
+        <Button type="submit">
           {current ? "เปลี่ยนสนาม" : "วางสนาม"}
         </Button>
         {current && (

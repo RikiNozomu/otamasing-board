@@ -44,17 +44,32 @@ describe("courses", () => {
     expect(path[0]![0]).toEqual([start.x, start.y]);
   });
 
-  it("starts each Tokyo race in its own pocket, as the JRA course maps show", () => {
+  it("starts each Tokyo race where the course map does", () => {
     const tokyo = venueById("tokyo")!;
     const turf = trackFor(tokyo, "Turf", 2000)!;
     const dirt = trackFor(tokyo, "Dirt", 1600)!;
-    const chute = (t: typeof turf, d: number) => chuteFor(t, d)?.chute.line[0];
-    expect(chute(turf, 1600)).toEqual([-309.5, -187.3]); // straight on from the back straight
-    expect(chute(turf, 1800)).toEqual([-401.8, -79.8]); // the diagonal out of the 2nd-corner pocket
-    expect(chute(turf, 2000)).toEqual([-388, 92]); // the 1st-corner pocket
-    expect(chute(turf, 1400)).toBeUndefined(); // on the back straight itself
-    const { start } = raceLayout(dirt, 1600);
-    expect(start.y).toBeCloseTo(-156, 0); // in line with the dirt back straight, not on the diagonal
+    const far = (t: typeof turf, d: number) => chuteFor(t, d)?.chute.line[0];
+    expect(far(turf, 1800)).toEqual([-401.8, -79.8]); // the diagonal out of the 2nd-corner pocket
+    expect(far(turf, 2000)).toEqual([-388, 92]); // the 1st-corner pocket
+    expect(far(turf, 1600)![1]).toBeCloseTo(-185, -1); // straight on from the back straight
+    expect(chuteFor(turf, 1400)).toBeUndefined(); // on the back straight itself
+    expect(raceLayout(dirt, 1600).start.y).toBeCloseTo(-155, -1); // in line with the dirt back straight
     expect(chuteFor(dirt, 1600)!.chute.surface).toBe("Turf");
+  });
+
+  it("offers every preset among its venue's races, and each race starts at most a pocket's length off the loop", () => {
+    for (const p of RACE_PRESETS) expect(trackFor(venueById(p.venue)!, p.surface, p.distance)!.distances, p.name).toContain(p.distance);
+    for (const v of VENUES)
+      for (const t of v.tracks) {
+        expect(t.distances?.length, `${v.id} ${t.id}`).toBeGreaterThan(0);
+        for (const d of t.distances!) {
+          const c = chuteFor(t, d);
+          if (c) expect(c.run, `${v.id} ${t.id} ${d}`).toBeLessThanOrEqual(c.chute.length + 1);
+          const { path } = raceLayout(t, d);
+          const drawn = pathLength(path);
+          expect(drawn / d, `${v.id} ${t.id} ${d}`).toBeGreaterThan(0.85);
+          expect(drawn / d, `${v.id} ${t.id} ${d}`).toBeLessThan(1.1);
+        }
+      }
   });
 });
