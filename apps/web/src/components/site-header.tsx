@@ -1,11 +1,10 @@
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useAuth } from "../lib/auth";
 import { Avatar } from "./ui";
 
 /** The shared โอตะม้าซิ่ง top bar (design-system SiteHeader): wordmark left, account right. */
 export function SiteHeader() {
   const { me, logout } = useAuth();
-  const navigate = useNavigate();
   const link = "text-white no-underline hover:text-white hover:underline";
 
   return (
@@ -16,6 +15,9 @@ export function SiteHeader() {
         </Link>
         {me && (
           <div className="ml-auto flex items-center gap-3 text-sm sm:gap-4">
+            <Link to="/rooms" className={link}>
+              ห้องของฉัน
+            </Link>
             <Link to="/settings" className={`flex items-center gap-2 ${link}`} aria-label="ตั้งค่าโปรไฟล์">
               <Avatar url={me.avatarUrl} name={me.displayName} />
               <span className="hidden max-w-[16ch] truncate sm:inline">{me.displayName}</span>
@@ -25,7 +27,8 @@ export function SiteHeader() {
               className={`cursor-pointer ${link}`}
               onClick={async () => {
                 await logout();
-                navigate("/login", { replace: true });
+                // A full load, so no page guarded by RequireAuth redirects first with ?next=.
+                window.location.assign("/login");
               }}
             >
               ออกจากระบบ

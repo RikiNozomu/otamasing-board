@@ -32,7 +32,7 @@ export const db = createPrismaClient(inject("databaseUrl"));
 
 /** Empty every table, so each test file starts clean. */
 export async function wipe() {
-  await db.$executeRawUnsafe(`TRUNCATE "User", "Session" CASCADE`);
+  await db.$executeRawUnsafe(`TRUNCATE "User", "Session", "Room", "RoomMember" CASCADE`);
 }
 
 /** Sign up through the api and return a supertest agent that keeps the session cookie. */

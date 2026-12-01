@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { Navigate, useLocation } from "react-router";
 import { api, ApiError } from "./api";
 
+/** `logout` only ends the session; the caller reloads to /login. */
 type Auth = { me: Me | null; loading: boolean; setMe: (me: Me | null) => void; logout: () => Promise<void> };
 
 const AuthContext = createContext<Auth | null>(null);
@@ -23,7 +24,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api("/auth/logout", { method: "POST" });
-    setMe(null);
   }, []);
 
   return <AuthContext.Provider value={{ me, loading, setMe, logout }}>{children}</AuthContext.Provider>;

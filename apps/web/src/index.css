@@ -127,6 +127,7 @@
   --color-heading: var(--heading);
   --color-link: var(--link);
   --color-on-navy-muted: var(--on-navy-muted);
+  --color-board-ground: var(--board-ground);
 
   /* Square corners everywhere; rounded-full stays for pills like the G1 badge. */
   --radius-xs: var(--radius);

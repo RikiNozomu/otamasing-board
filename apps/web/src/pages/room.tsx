@@ -1,0 +1,68 @@
+import type { RoomDetail } from "@board/shared/rooms";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { SiteHeader } from "../components/site-header";
+import { Avatar, Button } from "../components/ui";
+import { api } from "../lib/api";
+import { lastRoom } from "../lib/last-room";
+import { RoomSettings } from "./room-settings";
+
+/** /rooms/:id: one room. Remembers itself as this browser's latest room. */
+export function RoomPage() {
+  const { id = "" } = useParams();
+  const [room, setRoom] = useState<RoomDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
+
+  useEffect(() => {
+    setRoom(null);
+    setError(null);
+    api<RoomDetail>(`/rooms/${id}`).then(
+      (r) => {
+        setRoom(r);
+        lastRoom.set(r.id);
+      },
+      (e: Error) => {
+        if (lastRoom.get() === id) lastRoom.clear();
+        setError(e.message);
+      },
+    );
+  }, [id]);
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <SiteHeader />
+      {error && (
+        <main className="mx-auto w-full max-w-[1248px] px-6 py-10">
+          <p role="alert">{error}</p>
+          <Link to="/rooms">ไปหน้าห้องของฉัน</Link>
+        </main>
+      )}
+      {room && (
+        <>
+          <div className="flex flex-wrap items-center gap-3 border-b border-band-alt bg-band px-4 py-2">
+            <h1 className="min-w-0 truncate font-display text-2xl font-bold uppercase text-heading">{room.name}</h1>
+            {!room.canEdit && <span className="bg-navy px-2 py-0.5 text-xs text-white">ดูอย่างเดียว</span>}
+            <ul className="ml-auto flex -space-x-1" aria-label="สมาชิก">
+              {room.members.slice(0, 8).map((m) => (
+                <li key={m.id} title={m.displayName} className="ring-2 ring-band">
+                  <Avatar url={m.avatarUrl} name={m.displayName} size={28} />
+                </li>
+              ))}
+            </ul>
+            {room.members.length > 8 && <span className="text-sm text-ink-muted">+{room.members.length - 8}</span>}
+            {room.isOwner && (
+              <Button variant="plain" className="h-9" onClick={() => setSettings(true)}>
+                ตั้งค่าห้อง
+              </Button>
+            )}
+          </div>
+          <main className="grid flex-1 place-items-center bg-board-ground text-on-navy-muted" data-testid="board">
+            กระดานจะมาใน PR ถัดไป
+          </main>
+          {settings && room.isOwner && <RoomSettings room={room} onChange={setRoom} onClose={() => setSettings(false)} />}
+        </>
+      )}
+    </div>
+  );
+}

@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AuthProvider, RequireAuth } from "./lib/auth";
 import { AuthPage } from "./pages/auth-page";
-import { Home } from "./pages/home";
+import { JoinPage } from "./pages/join";
+import { RoomPage } from "./pages/room";
+import { RoomsPage } from "./pages/rooms";
+import { StartPage } from "./pages/start";
 import { SettingsPage } from "./pages/settings";
 import "./index.css";
 
@@ -15,7 +18,10 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
           <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
-          <Route path="*" element={<RequireAuth><Home /></RequireAuth>} />
+          <Route path="/rooms" element={<RequireAuth><RoomsPage /></RequireAuth>} />
+          <Route path="/rooms/:id" element={<RequireAuth><RoomPage /></RequireAuth>} />
+          <Route path="/join/:token" element={<RequireAuth><JoinPage /></RequireAuth>} />
+          <Route path="*" element={<RequireAuth><StartPage /></RequireAuth>} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

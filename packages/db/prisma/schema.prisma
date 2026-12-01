@@ -34,6 +34,8 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
+  ownedRooms   Room[]
+  memberships  RoomMember[]
 }
 
 /// A signed-in browser. `id` is the SHA-256 of the cookie's token, so a database leak can't be replayed.
@@ -44,5 +46,38 @@ model Session {
   expiresAt DateTime
   createdAt DateTime @default(now())
 
+  @@index([userId])
+}
+
+// ─── Rooms ──────────────────────────────────────────────────────────────────
+
+/// A room holds one board. Only the owner invites, bans, changes settings or deletes it.
+model Room {
+  id             String       @id @default(cuid())
+  name           String
+  ownerId        String
+  owner          User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Members may edit the board; when false only the owner can (the owner's quick toggle).
+  membersCanEdit Boolean      @default(true)
+  /// The invite link's secret; null when the owner has turned the link off.
+  inviteToken    String?      @unique
+  /// Last change to the board or the room; the room list and the "latest room" fallback sort by it.
+  activityAt     DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  members        RoomMember[]
+
+  @@index([ownerId])
+}
+
+/// Who may enter a room. The owner is a member too. A banned member keeps the row so the ban sticks.
+model RoomMember {
+  roomId   String
+  userId   String
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  banned   Boolean  @default(false)
+  joinedAt DateTime @default(now())
+
+  @@id([roomId, userId])
   @@index([userId])
 }
