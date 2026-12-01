@@ -1,0 +1,31 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { type DynamicModule, Module } from "@nestjs/common";
+import { ServeStaticModule } from "@nestjs/serve-static";
+import { ENV, type Env } from "./env.js";
+import { HealthController } from "./health/health.controller.js";
+import { PrismaModule } from "./prisma/prisma.service.js";
+import { RedisModule } from "./redis/redis.service.js";
+
+const DEFAULT_WEB_DIST = fileURLToPath(new URL("../../web/dist", import.meta.url));
+
+@Module({})
+export class AppModule {
+  /** The whole app. Tests pass their own `env`; `main.ts` passes the checked process environment. */
+  static forRoot(env: Env): DynamicModule {
+    const webDist = env.WEB_DIST ?? DEFAULT_WEB_DIST;
+    return {
+      module: AppModule,
+      global: true,
+      imports: [
+        PrismaModule,
+        RedisModule,
+        // The web app from the same origin, so cookies and socket.io need no CORS. Skipped when not built.
+        ...(existsSync(webDist) ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ["/api/{*path}", "/socket.io/{*path}"] })] : []),
+      ],
+      controllers: [HealthController],
+      providers: [{ provide: ENV, useValue: env }],
+      exports: [ENV],
+    };
+  }
+}

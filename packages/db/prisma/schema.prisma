@@ -1,0 +1,13 @@
+// โอตะม้าซิ่ง Board data model. Live board state sits in Redis; Postgres keeps everything else.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // ESM with ".js" imports so packages/db compiles with tsc for Node.
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

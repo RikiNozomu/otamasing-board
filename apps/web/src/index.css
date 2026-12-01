@@ -1,0 +1,150 @@
+@import "tailwindcss";
+@import "./fonts/otamasing/otamasing-fonts.css";
+
+/* Dark mode follows <html data-theme="dark">, set before first paint (not offered yet). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* โอตะม้าซิ่ง design tokens (design-system/tokens.json). Paper (light) is the default theme. */
+:root {
+  --brand-navy: #0A056B;
+  --brand-royal: #01177D;
+  --brand-yellow: #FFED0D;
+  --brand-red: #F40201;
+  --grade-g1: var(--brand-red);
+  --grade-g2: #0C1278;
+  --grade-g3: #4EB436;
+  --grade-listed: #F0C85A;
+  --digest-green: #2B4329;
+  --headline-cream: #FFFEB7;
+  --board-ground: #181818;
+  --board-cell: #3C3C3C;
+  --board-gold: #EFD179;
+  --ink-black: #000000;
+  --ink-white: #FFFFFF;
+  --on-navy-muted: #C9CCE0;
+
+  --ground: #FFFFFF;
+  --band: #ECEEF7;
+  --band-alt: #DCDFEE;
+  --ink: #0A0A0A;
+  --ink-muted: #4A4E66;
+  --heading: var(--brand-navy);
+  --link: var(--brand-royal);
+  --link-hover: var(--brand-navy);
+  --scroll-thumb: var(--brand-navy);
+  --scroll-thumb-hover: var(--brand-royal);
+
+  --dp-range: #E2E1F0;
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-pill: 999px;
+
+  /* Thai, English and Japanese in one family each (src/fonts/otamasing). */
+  --font-thai: "Otamasing Sans", "Kanit", sans-serif;
+  --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
+  --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
+
+  /* shadcn/ui roles, mapped onto the brand tokens. Square corners everywhere (design system: radius-none). */
+  --radius: 0px;
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--band);
+  --card-foreground: var(--ink);
+  --popover: var(--ground);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand-yellow);
+  --primary-foreground: #0A056B;
+  --secondary: var(--band);
+  --secondary-foreground: var(--ink);
+  --muted: var(--band);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--band-alt);
+  --accent-foreground: var(--ink);
+  /* Not brand red: that is the G1 badge's, and white on it is only 4.3:1. White on this is 6:1. */
+  --destructive: #C4161C;
+  --border: var(--band-alt);
+  --input: var(--band-alt);
+  --ring: var(--brand-royal);
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --brand-navy: #1A12A6;
+  --dp-range: #26236A;
+  --board-ground: #202024;
+  --ground: #0B0D1A;
+  --band: #171A2E;
+  --band-alt: #22263D;
+  --ink: #F2F3F8;
+  --ink-muted: #A3A7BF;
+  --heading: var(--ink);
+  --link: var(--ink-white);
+  --link-hover: var(--brand-yellow);
+  --scroll-thumb: #1A12A6;
+  --scroll-thumb-hover: var(--brand-yellow);
+  --ring: var(--brand-yellow);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Otamasing Sans", "Kanit", sans-serif;
+  --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
+  --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand colours as utilities: bg-navy, text-heading, bg-band… */
+  --color-navy: var(--brand-navy);
+  --color-royal: var(--brand-royal);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-red: var(--brand-red);
+  --color-g1: var(--grade-g1);
+  --color-g2: var(--grade-g2);
+  --color-g3: var(--grade-g3);
+  --color-listed: var(--grade-listed);
+  --color-band: var(--band);
+  --color-band-alt: var(--band-alt);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-heading: var(--heading);
+  --color-link: var(--link);
+  --color-on-navy-muted: var(--on-navy-muted);
+
+  /* Square corners everywhere; rounded-full stays for pills like the G1 badge. */
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    @apply bg-background text-foreground font-sans;
+    min-height: 100vh;
+  }
+  a { color: var(--link); text-underline-offset: 2px; }
+  a:hover { color: var(--link-hover); }
+  html, * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--band); }
+}

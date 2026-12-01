@@ -1,0 +1,30 @@
+{
+  "name": "otamasing-board",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@10.9.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "start": "npm run start -w @board/api",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "turbo run test:integration --concurrency=1",
+    "test:e2e": "npm run test:e2e -w @board/web",
+    "db:generate": "npm run generate -w @board/db",
+    "db:migrate": "npm run migrate:dev -w @board/db",
+    "db:deploy": "npm run migrate:deploy -w @board/db",
+    "release": "npm run db:deploy"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.10"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
