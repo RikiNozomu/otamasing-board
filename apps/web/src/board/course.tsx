@@ -45,8 +45,8 @@ const MARGIN = 140 * K;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
 const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
 /**
- * Page pixels between two stalls at the gate (1.25 m), whatever the horses' size, so the track keeps its width; odd
- * stalls stand `STAGGER` (times the horse size) ahead of even ones so bigger discs don't overlap.
+ * Page pixels between two stalls at the gate (1.25 m), whatever the horses' size; tracks are drawn at their real width and a
+ * field too big for one just runs over its edge. Odd stalls stand `STAGGER` (times the horse size) ahead of even ones.
  */
 export const STALL = 10;
 export const STAGGER = 11;
@@ -77,8 +77,6 @@ export function courseTitle(p: CourseShape["props"]) {
 }
 
 function CourseSvg({ shape }: { shape: CourseShape }) {
-  const editor = useEditor();
-  const field = useValue("runners", () => editor.getCurrentPageShapes().filter((s) => s.type === "horse").length, [editor]);
   const venue = venueById(shape.props.venue);
   if (!venue) return null;
   const { px } = frameOf(venue);
@@ -125,8 +123,8 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
     return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color} strokeWidth={width} strokeLinecap="square" />;
   };
 
-  // The race's track goes on top, wide enough for the page's runners abreast; `edge` is its half width in metres.
-  const bandPx = (t: Track) => Math.max(trackWidth(venue, t) * SCALE, t === track ? field * STALL + 8 : 0);
+  // Every track at its real width, the race's on top; `edge` is its half width in metres.
+  const bandPx = (t: Track) => trackWidth(venue, t) * SCALE;
   const edge = track ? bandPx(track) / 2 / SCALE : 0;
   const rail = edge + 1 + (2 * K) / SCALE; // in the infield, 1 m clear of the band, so it never sits under the runners
   const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
