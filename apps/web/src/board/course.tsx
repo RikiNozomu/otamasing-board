@@ -1,4 +1,5 @@
 import {
+  chuteFor,
   RACE_PRESETS,
   raceLayout,
   type Spot,
@@ -28,8 +29,8 @@ import { Button, Field } from "../components/ui";
 
 declare module "tldraw" {
   interface TLGlobalShapePropsMap {
-    /** `track`: the loop picked by hand (a track id); without it the distance picks one. */
-    course: { venue: string; surface: string; distance: number; track?: string };
+    /** `track`: the loop picked by hand (a track id); without it the distance picks one. `hideUnused`: draw only the race's own track and chute. */
+    course: { venue: string; surface: string; distance: number; track?: string; hideUnused?: boolean };
   }
 }
 export type CourseShape = TLShape<"course">;
@@ -159,13 +160,15 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
       </text>
     );
   };
-  const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
+  const used = shape.props.hideUnused && track ? chuteFor(track, shape.props.distance)?.chute : undefined;
+  const shownTracks = shape.props.hideUnused && track ? [track] : venue.tracks;
+  const bands = [...shownTracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
   return (
     <SVGContainer>
       {bands.map((t) => (
         <g key={t.id} stroke={BAND[t.surface]} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
           <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
-          {t.chutes?.map((c, i) => (
+          {t.chutes?.filter((c) => !shape.props.hideUnused || c === used).map((c, i) => (
             <path key={i} d={svgPath(c.line.map(([x, y]) => px(x, y)))} stroke={c.surface && BAND[c.surface]} strokeLinecap="round" />
           ))}
         </g>
@@ -204,7 +207,7 @@ function Arrow({ from, px }: { from: Spot; px: (x: number, y: number) => [number
 /** The course of the race being planned: a locked background picture at the back of the page. */
 export class CourseShapeUtil extends ShapeUtil<CourseShape> {
   static override type = "course" as const;
-  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber, track: T.string.optional() };
+  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber, track: T.string.optional(), hideUnused: T.boolean.optional() };
 
   getDefaultProps(): CourseShape["props"] {
     return { venue: "tokyo", surface: "Turf", distance: 2400 };
@@ -412,6 +415,7 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
   const venue = venueById(venueId)!;
   const runs = runsAt(venue);
   const shown = runs.find((r) => r.value === run) ?? runs[0]!;
+  const [hideUnused, setHideUnused] = useState(current?.hideUnused ?? false);
 
   function pickRace(name: string) {
     const p = RACE_PRESETS.find((r) => r.name === name);
@@ -422,7 +426,7 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    placeCourse(editor, { venue: venueId, surface: shown.track.surface, distance: shown.distance, track: shown.track.id });
+    placeCourse(editor, { venue: venueId, surface: shown.track.surface, distance: shown.distance, track: shown.track.id, hideUnused });
     onDone();
   }
 
@@ -458,6 +462,10 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
           ))}
         </select>
       </Field>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" checked={hideUnused} onChange={(e) => setHideUnused(e.currentTarget.checked)} className="accent-royal" />
+        ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้
+      </label>
       <div className="flex gap-2">
         <Button type="submit">
           {current ? "เปลี่ยนสนาม" : "วางสนาม"}
