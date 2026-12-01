@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Logger, ServiceUnavailableException } from "@nestjs/common";
 import type { Health } from "@board/shared/api";
+import { Public } from "../auth/access.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RedisService } from "../redis/redis.service.js";
 
@@ -14,6 +15,7 @@ export class HealthController {
   ) {}
 
   /** Railway's health check: the app is up and can reach Postgres and Redis. */
+  @Public()
   @Get()
   async health(): Promise<Health> {
     await this.check("Postgres", () => this.prisma.db.$queryRaw`SELECT 1`);
