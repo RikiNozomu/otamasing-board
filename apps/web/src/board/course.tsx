@@ -46,8 +46,13 @@ const BAND: Record<Surface, { color: string; width: number }> = {
   Turf: { color: "#2E9E5B", width: 20 },
   Dirt: { color: "#C8A15A", width: 16 },
 };
-/** Page pixels between two stalls at the gate (1.25 m); the race's track is drawn at least wide enough for every runner abreast. */
+/** Page pixels between two stalls at the gate (1.25 m) for 1x horses; the race's track is drawn at least wide enough for every runner abreast. */
 export const STALL = 10;
+/** The page's horse size, from its meta: a multiple of the to-scale disc. Default 2x, so numbers are readable. */
+export function horseScale(editor: Editor) {
+  const v = editor.getCurrentPage().meta.horseSize;
+  return typeof v === "number" && v >= 0.5 && v <= 4 ? v : 2;
+}
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
@@ -72,6 +77,7 @@ export function courseTitle(p: CourseShape["props"]) {
 function CourseSvg({ shape }: { shape: CourseShape }) {
   const editor = useEditor();
   const field = useValue("runners", () => editor.getCurrentPageShapes().filter((s) => s.type === "horse").length, [editor]);
+  const stall = useValue("stall", () => STALL * horseScale(editor), [editor]);
   const venue = venueById(shape.props.venue);
   if (!venue) return null;
   const { px } = frameOf(venue);
@@ -119,7 +125,7 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
   };
 
   // The race's track goes on top, wide enough for the page's runners abreast; `edge` is its half width in metres.
-  const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * STALL + 8 : 0);
+  const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * stall + 8 : 0);
   const edge = track ? bandPx(track) / 2 / SCALE : 0;
   const rail = edge + 1 + (2 * K) / SCALE; // in the infield, 1 m clear of the band, so it never sits under the runners
   const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
@@ -250,7 +256,7 @@ export function startGate(editor: Editor, count: number): Vec[] | undefined {
   const { px } = frameOf(venue);
   const toPage = editor.getShapePageTransform(course);
   return Array.from({ length: count }, (_, i) => {
-    const m = ((i - (count - 1) / 2) * STALL) / SCALE;
+    const m = ((i - (count - 1) / 2) * STALL * horseScale(editor)) / SCALE;
     return Vec.From(toPage.applyToPoint(Vec.FromArray(px(start.x + nx * m, start.y + ny * m))));
   });
 }

@@ -3,12 +3,12 @@ import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberSche
 import { type ChangeEvent, type CSSProperties, type FormEvent, useState } from "react";
 import { Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
-import { pageCourse, placeCourse, STALL, startGate } from "./course";
+import { horseScale, pageCourse, placeCourse, STALL, startGate } from "./course";
 import { FLAGS } from "./flags";
 
 declare module "tldraw" {
   interface TLGlobalShapePropsMap {
-    horse: { number: number; name: string; jockey: string; horseCountry: string; jockeyCountry: string; bg: string; fg: string; edge: string };
+    horse: { number: number; name: string; jockey: string; horseCountry: string; jockeyCountry: string; bg: string; fg: string; edge: string; size: number };
   }
 }
 // Not shapes.ts's isHex: shapes.ts imports this file.
@@ -17,7 +17,7 @@ const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
 export type HorseShape = TLShape<"horse">;
 type HorseProps = HorseShape["props"];
 
-/** Token size in page pixels: about a horse's width at the board's scale. */
+/** Token size in page pixels at 1x: about a horse's width at the board's scale. Each horse keeps its own `size`. */
 const SIZE = 9;
 
 export type LabelMode = "on" | "off" | "hover";
@@ -26,11 +26,11 @@ const LABEL_TH: Record<LabelMode, string> = { on: "แสดงตลอด", ho
 export type LabelSide = "right" | "left" | "top" | "bottom";
 const SIDE_TH: Record<LabelSide, string> = { right: "ขวา", left: "ซ้าย", top: "บน", bottom: "ล่าง" };
 /** Where the label sits round the disc. */
-const SIDE_STYLE: Record<LabelSide, { className: string; style: CSSProperties }> = {
-  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: { left: SIZE + 1.5 } },
-  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: { right: SIZE + 1.5 } },
-  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { bottom: SIZE + 1 } },
-  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: { top: SIZE + 1 } },
+const SIDE_STYLE: Record<LabelSide, { className: string; style: (size: number) => CSSProperties }> = {
+  right: { className: "top-1/2 -translate-y-1/2 justify-items-start", style: (size) => ({ left: size * (1 + 1.5 / SIZE) }) },
+  left: { className: "top-1/2 -translate-y-1/2 justify-items-end", style: (size) => ({ right: size * (1 + 1.5 / SIZE) }) },
+  top: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: (size) => ({ bottom: size * (1 + 1 / SIZE) }) },
+  bottom: { className: "left-1/2 -translate-x-1/2 justify-items-center", style: (size) => ({ top: size * (1 + 1 / SIZE) }) },
 };
 export type HorseSettings = {
   numberScheme: NumberScheme;
@@ -39,8 +39,10 @@ export type HorseSettings = {
   showName: boolean;
   showJockey: boolean;
   showFlags: boolean;
-  /** Label size, 1 = 6 px names. */
+  /** Label size, 1 = names two thirds of the disc's width. */
   labelSize: number;
+  /** Horse size for the page, 1 = to scale (9 px); new horses and the gate follow it. */
+  horseSize: number;
 };
 const SHOW: [key: "showName" | "showJockey" | "showFlags", label: string][] = [
   ["showName", "ชื่อม้า"],
@@ -59,6 +61,7 @@ export function horseSettings(editor: Editor): HorseSettings {
     showJockey: meta.showJockey === true,
     showFlags: meta.showFlags === true,
     labelSize: typeof meta.labelSize === "number" && meta.labelSize >= 0.5 && meta.labelSize <= 3 ? meta.labelSize : 1,
+    horseSize: horseScale(editor),
   };
 }
 
@@ -95,19 +98,20 @@ function HorseToken({ shape }: { shape: HorseShape }) {
   const jockey = settings.showJockey && p.jockey;
   const showLabel = (name || jockey) && (settings.labels === "on" || (settings.labels === "hover" && near));
   const flag = (code: string) => settings.showFlags && <Flag code={code} />;
+  const k = p.size / SIZE;
   return (
     <HTMLContainer>
       <div
         data-horse={p.number}
         className="grid place-items-center rounded-full font-display font-bold leading-none"
-        style={{ width: SIZE, height: SIZE, background: c.bg, color: c.fg, border: `1px solid ${c.edge}`, fontSize: 5, boxShadow: "0 0.5px 1px rgb(0 0 0 / .4)" }}
+        style={{ width: p.size, height: p.size, background: c.bg, color: c.fg, border: `${k}px solid ${c.edge}`, fontSize: 5 * k, boxShadow: `0 ${k / 2}px ${k}px rgb(0 0 0 / .4)` }}
       >
         {p.number}
       </div>
       {showLabel && (
         <div
           className={`pointer-events-none absolute grid gap-0.5 whitespace-nowrap text-navy ${SIDE_STYLE[settings.side].className}`}
-          style={{ ...SIDE_STYLE[settings.side].style, fontSize: 6 * settings.labelSize, textShadow: OUTLINE }}
+          style={{ ...SIDE_STYLE[settings.side].style(p.size), fontSize: 6 * k * settings.labelSize, textShadow: OUTLINE }}
         >
           {name && (
             <span className="flex items-center gap-[0.25em] font-display text-[1em] leading-tight font-bold">
@@ -139,13 +143,14 @@ export class HorseShapeUtil extends ShapeUtil<HorseShape> {
     bg: T.string,
     fg: T.string,
     edge: T.string,
+    size: T.positiveNumber,
   };
 
   getDefaultProps(): HorseProps {
-    return { number: 1, name: "", jockey: "", horseCountry: "", jockeyCountry: "", bg: "", fg: "", edge: "" };
+    return { number: 1, name: "", jockey: "", horseCountry: "", jockeyCountry: "", bg: "", fg: "", edge: "", size: SIZE * horseScale(this.editor) };
   }
-  getGeometry() {
-    return new Circle2d({ radius: SIZE / 2, isFilled: true });
+  getGeometry(shape: HorseShape) {
+    return new Circle2d({ radius: shape.props.size / 2, isFilled: true });
   }
   override canResize() {
     return false;
@@ -162,9 +167,10 @@ export class HorseShapeUtil extends ShapeUtil<HorseShape> {
   component(shape: HorseShape) {
     return <HorseToken shape={shape} />;
   }
-  getIndicatorPath() {
+  getIndicatorPath(shape: HorseShape) {
     const p = new Path2D();
-    p.arc(SIZE / 2, SIZE / 2, SIZE / 2 + 2, 0, Math.PI * 2);
+    const r = shape.props.size / 2;
+    p.arc(r, r, r + 2, 0, Math.PI * 2);
     return p;
   }
 }
@@ -174,7 +180,7 @@ function stalls(editor: Editor, count: number): Vec[] {
   const gate = startGate(editor, count);
   if (gate) return gate;
   const c = editor.getViewportPageBounds().center;
-  return Array.from({ length: count }, (_, i) => new Vec(c.x + (i - (count - 1) / 2) * STALL, c.y));
+  return Array.from({ length: count }, (_, i) => new Vec(c.x + (i - (count - 1) / 2) * STALL * horseScale(editor), c.y));
 }
 
 /** Replace the page's horses with a race's runners, lined up at the gate; puts the race's course down first if the page has none. */
@@ -185,15 +191,16 @@ export function importRace(editor: Editor, race: CompactRace) {
   editor.markHistoryStoppingPoint("import horses");
   const runners = [...race.runners].sort((a, b) => a.number - b.number);
   const at = stalls(editor, Math.max(0, ...runners.map((r) => r.number)));
+  const size = SIZE * horseScale(editor);
   editor.run(
     () => {
       editor.deleteShapes(pageHorses(editor).map((h) => h.id));
       editor.createShapes(
         runners.map((r) => ({
           type: "horse" as const,
-          x: at[r.number - 1]!.x - SIZE / 2,
-          y: at[r.number - 1]!.y - SIZE / 2,
-          props: { number: r.number, name: r.name, jockey: r.jockey, horseCountry: r.horseCountry ?? "", jockeyCountry: r.jockeyCountry ?? "", bg: "", fg: "", edge: "" },
+          x: at[r.number - 1]!.x - size / 2,
+          y: at[r.number - 1]!.y - size / 2,
+          props: { number: r.number, name: r.name, jockey: r.jockey, horseCountry: r.horseCountry ?? "", jockeyCountry: r.jockeyCountry ?? "", bg: "", fg: "", edge: "", size },
         })),
       );
     },
@@ -202,7 +209,7 @@ export function importRace(editor: Editor, race: CompactRace) {
   // The course is big and the horses are to scale: show the field.
   if (runners.length) {
     const field = Box.Common(pageHorses(editor).map((h) => editor.getShapePageBounds(h.id)!));
-    editor.zoomToBounds(field.expandBy(80), { animation: { duration: 300 } });
+    editor.zoomToBounds(field.expandBy(40 * horseScale(editor)), { animation: { duration: 300 } });
   }
 }
 
@@ -365,19 +372,36 @@ function HorsePanel() {
     editor.markHistoryStoppingPoint("horse settings");
     editor.updatePage({ id: page.id, meta: { ...page.meta, ...change } });
   };
+  /** Resize every horse on the page round its own centre, and set the size for new ones. */
+  function resize(horseSize: number) {
+    const page = editor.getCurrentPage();
+    const size = SIZE * horseSize;
+    editor.markHistoryStoppingPoint("horse size");
+    editor.run(
+      () => {
+        editor.updatePage({ id: page.id, meta: { ...page.meta, horseSize } });
+        editor.updateShapes(
+          pageHorses(editor).map((h) => ({ id: h.id, type: "horse" as const, x: h.x + (h.props.size - size) / 2, y: h.y + (h.props.size - size) / 2, props: { size } })),
+        );
+      },
+      { ignoreShapeLock: true },
+    );
+  }
   function add() {
     const number = Math.max(0, ...horses.map((h) => h.props.number)) + 1;
     if (number > 30) return;
     const at = stalls(editor, number)[number - 1]!;
     editor.markHistoryStoppingPoint("add horse");
-    editor.createShape({ type: "horse", x: at.x - SIZE / 2, y: at.y - SIZE / 2, props: { number } });
+    const size = SIZE * settings.horseSize;
+    editor.createShape({ type: "horse", x: at.x - size / 2, y: at.y - size / 2, props: { number, size } });
     setEditing(pageHorses(editor).find((h) => h.props.number === number)!.id);
   }
   /** Select a horse and bring it, with the horses round it, to a readable size in the middle. */
   function show(h: HorseShape) {
     editor.select(h.id);
     const c = editor.getShapePageBounds(h.id)!.center;
-    editor.zoomToBounds(new Box(c.x - 125, c.y - 80, 250, 160), { animation: { duration: 300 } });
+    const k = h.props.size / SIZE;
+    editor.zoomToBounds(new Box(c.x - 125 * k, c.y - 80 * k, 250 * k, 160 * k), { animation: { duration: 300 } });
   }
 
   return (
@@ -413,6 +437,18 @@ function HorsePanel() {
               </label>
             ))}
           </fieldset>
+          <label className="grid gap-1 text-sm font-medium text-ink">
+            ขนาดม้า {Math.round(settings.horseSize * 100)}%
+            <input
+              type="range"
+              min={50}
+              max={400}
+              step={25}
+              value={Math.round(settings.horseSize * 100)}
+              onChange={(e) => resize(Number(e.currentTarget.value) / 100)}
+              className="accent-royal"
+            />
+          </label>
           <label className="grid gap-1 text-sm font-medium text-ink">
             ขนาดป้ายชื่อ {Math.round(settings.labelSize * 100)}%
             <input

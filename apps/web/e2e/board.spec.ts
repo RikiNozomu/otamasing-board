@@ -227,6 +227,11 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
   expect(tag.x + tag.width).toBeLessThan(disc.x);
   await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
+  // Horses start at twice their to-scale size; one slider resizes every horse on the page, labels with them.
+  await expect(guest.page.locator('[data-horse="2"]')).toHaveCSS("width", "18px");
+  await panel.getByLabel(/ขนาดม้า/).fill("100");
+  await expect(guest.page.locator('[data-horse="2"]')).toHaveCSS("width", "9px");
   await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");
 
   // Labels off: the names leave the board but stay in the list.
