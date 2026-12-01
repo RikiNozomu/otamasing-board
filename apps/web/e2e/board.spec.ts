@@ -252,6 +252,13 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await expect(guest.page.getByRole("button", { name: "ตั้งตรง (15°)" })).toHaveCount(0); // a viewer has no turn buttons
   await expect.poll(async () => (await transform()).e).not.toBe(before.e);
   expect((await transform()).b).toBe(0);
+  // So does turning a selection of horses.
+  const turned = await transform();
+  await owner.page.keyboard.press("ControlOrMeta+a");
+  await owner.page.keyboard.press("Shift+Period");
+  await expect.poll(async () => (await transform()).e).not.toBe(turned.e);
+  expect((await transform()).b).toBe(0);
+  await owner.page.keyboard.press("Escape");
 
   // A viewer sees the list but can't change it.
   await guest.page.getByRole("button", { name: "ม้า", exact: true }).click();

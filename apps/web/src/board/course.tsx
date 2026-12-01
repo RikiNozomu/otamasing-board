@@ -289,14 +289,8 @@ export function rotateBoard(editor: Editor, delta: number, mark = true) {
   if (mark) editor.markHistoryStoppingPoint("rotate board");
   editor.run(
     () => {
+      // Horses stay upright on their own (HorseShapeUtil.onBeforeUpdate).
       editor.rotateShapesBy(shapes, delta, { center: boardCenter(editor) });
-      // Horses move with the board but stay upright, so their numbers and names stay readable.
-      for (const s of shapes) {
-        if (s.type !== "horse") continue;
-        const c = editor.getShapePageBounds(s.id)!.center;
-        const r = editor.getShapeGeometry(s.id).bounds.w / 2;
-        editor.updateShape({ id: s.id, type: "horse", rotation: 0, x: c.x - r, y: c.y - r });
-      }
     },
     { ignoreShapeLock: true },
   );

@@ -161,6 +161,13 @@ export class HorseShapeUtil extends ShapeUtil<HorseShape> {
   override hideRotateHandle() {
     return true;
   }
+  // Turning a selection (or the board) moves a horse round but never tilts it, so its number stays upright.
+  override onBeforeUpdate(_prev: HorseShape, next: HorseShape) {
+    if (!next.rotation) return;
+    const r = next.props.size / 2;
+    const c = Vec.Rot(new Vec(r, r), next.rotation).add(next);
+    return { ...next, rotation: 0, x: c.x - r, y: c.y - r };
+  }
   override hideSelectionBoundsFg() {
     return true;
   }
