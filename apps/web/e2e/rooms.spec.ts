@@ -19,6 +19,8 @@ test("a new user starts on an empty room list, and comes back to their latest ro
   await expect(page.getByRole("heading", { level: 1, name: "Room A" })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(new RegExp(`/rooms/${first}$`));
+  // Wait for the room to load: it remembers itself, which would undo the clear below.
+  await expect(page.getByRole("heading", { level: 1, name: "Room A" })).toBeVisible();
 
   // Without that memory the latest room wins.
   await page.evaluate(() => localStorage.clear());
