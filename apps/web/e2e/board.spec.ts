@@ -151,7 +151,7 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" })).toBeVisible();
 
   // Hiding the unused loops leaves just the outer turf loop (2600 starts on it, no chute).
-  const bands = guest.page.locator('.tl-shape[data-shape-type="course"] g[stroke-opacity] > path');
+  const bands = guest.page.locator('.tl-shape[data-shape-type="course"] g[opacity] > path');
   await expect.poll(() => bands.count()).toBeGreaterThan(2);
   await owner.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" }).click();
   await picker.getByLabel("ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้").check();

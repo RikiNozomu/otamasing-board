@@ -63,7 +63,7 @@ const TRACK_WIDTH: Record<string, number> = {
   "sapporo/turf": 26, "sapporo/dirt": 20,
   "hakodate/turf": 29, "hakodate/dirt": 20,
   "ohi/outer": 25, "ohi/inner": 25,
-  "funabashi/outer": 25, "funabashi/inner": 20,
+  "funabashi/outer": 25, "funabashi/inner": 24, // the inner loop runs 24 m inside the outer on one wide track, so the bands meet
   "kawasaki/dirt": 25, "urawa/dirt": 20, "kanazawa/dirt": 20, "kochi/dirt": 24.5, "saga/dirt": 24,
   "morioka/dirt": 25, "morioka/turf": 25,
 };

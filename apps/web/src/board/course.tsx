@@ -162,14 +162,20 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
   };
   const used = shape.props.hideUnused && track ? chuteFor(track, shape.props.distance)?.chute : undefined;
   const shownTracks = shape.props.hideUnused && track ? [track] : venue.tracks;
-  const bands = [...shownTracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
+  // One layer per surface, see-through as a whole, so where loops and chutes of a surface share ground they read as one track.
+  const surfaces: Surface[] = track?.surface === "Turf" ? ["Dirt", "Turf"] : ["Turf", "Dirt"]; // the race's surface on top
+  const pieces = shownTracks.flatMap((t) => [
+    { key: t.id, surface: t.surface, width: bandPx(t), d: svgPath(t.line.map(([x, y]) => px(x, y))) + "Z" },
+    ...(t.chutes ?? [])
+      .filter((c) => !shape.props.hideUnused || c === used)
+      .map((c, i) => ({ key: `${t.id}-${i}`, surface: c.surface ?? t.surface, width: bandPx(t), d: svgPath(c.line.map(([x, y]) => px(x, y))) })),
+  ]);
   return (
     <SVGContainer>
-      {bands.map((t) => (
-        <g key={t.id} stroke={BAND[t.surface]} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
-          <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
-          {t.chutes?.filter((c) => !shape.props.hideUnused || c === used).map((c, i) => (
-            <path key={i} d={svgPath(c.line.map(([x, y]) => px(x, y)))} stroke={c.surface && BAND[c.surface]} strokeLinecap="round" />
+      {surfaces.map((sf) => (
+        <g key={sf} opacity={0.35} stroke={BAND[sf]} fill="none" strokeLinejoin="round" strokeLinecap="round">
+          {pieces.filter((p) => p.surface === sf).map((p) => (
+            <path key={p.key} d={p.d} strokeWidth={p.width} />
           ))}
         </g>
       ))}

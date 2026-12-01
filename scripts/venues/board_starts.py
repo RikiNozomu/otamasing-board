@@ -32,14 +32,14 @@ STARTS = {
         "turf": {"distances": [1400, 1600, 1800, 2000, 2300, 2400, 2500, 2600, 3400], "chutes": [
             {"kind": "line", "s": 553.5, "line": [[-401.8, -79.8], [-159.5, -184.7]], "distances": [1800]},
             c(BACK, 1600),
-            {"kind": "line", "s": 313.0, "line": [[-388.0, 92.0], [-397.0, 20.0], [-390.0, -25.0], [-344.0, -46.0]], "distances": [2000]},
+            {"kind": "line", "s": 586, "line": [[-388.0, 92.0], [-397.0, 20.0], [-404.0, -40.0], [-404.0, -100.0], [-390.0, -140.0], [-360.0, -170.0], [-320.0, -188.0], [-280.0, -192.0], [-241.7, -186.6], [-126.2, -184.5]], "distances": [2000]},
         ]},
         "dirt": {"distances": [1200, 1300, 1400, 1600, 2100, 2400], "chutes": [c(BACK, 1600, surface=T)]},
     },
     "nakayama": {
         "turf-inner": {"distances": [1000, 1400, 1800, 2000, 2500, 3600], "chutes": [
-            c(bend(1, 0.6), 1400), {"kind": "follow", "along": "turf-outer", "distances": [2500]}]},
-        "turf-outer": {"distances": [1200, 1600, 2200, 2600, 4000], "chutes": [c(BACK, 1600)]},
+            {"kind": "like", "along": "turf-outer", "distances": [1400]}, {"kind": "follow", "along": "turf-outer", "distances": [2500]}]},
+        "turf-outer": {"distances": [1200, 1600, 2200, 2600, 4000], "chutes": [c(BACK, 1600, reach=170)]},
         "dirt": {"distances": [1000, 1200, 1700, 1800, 2400, 2500], "chutes": [c(BACK, 1200, surface=T)]},
     },
     "kyoto": {
@@ -89,7 +89,7 @@ STARTS = {
     },
     "urawa": {"dirt": {"distances": [800, 1300, 1400, 1600, 1900, 2000], "chutes": [c(bend(2, 0.6), 1600)]}},
     "funabashi": {
-        "outer": {"distances": [1000, 1200, 1500, 1600, 1700, 1800, 2000, 2400], "chutes": [c(bend(1, 0.5), 1200), c(bend(2, 0.5), 2000), c(HOME, 1800)]},
+        "outer": {"distances": [1000, 1200, 1500, 1600, 1700, 1800, 2000, 2400], "chutes": [c(bend(1, 0.65), 1200), c(bend(2, 0.5), 2000), c(HOME, 1800)]},
         "inner": {"distances": [1400]},
     },
     "ohi": {
@@ -106,10 +106,112 @@ STARTS = {
 }
 
 
-def tangent_chute(loop, s, run, extra):
+# Two loops of one surface share the track wherever the course map draws one.
+# ("merge", base, track, thr): `track` keeps only its longest stretch more than `thr` m off `base`, and runs on base's line elsewhere.
+# ("shift", base, track): `track` is `base` with the far turn (the end where track turned short) moved up the straights,
+#   so the two share both straights and the shorter loop turns early with the same bend (Oi's inner course).
+MERGE = {"ohi": [("merge", "inner", "outer", 30), ("shift", "outer", "inner")]}
+
+
+def project(line, p):
+    """(distance, segment index, point) of the point on closed `line` nearest p."""
+    best = None
+    for i in range(len(line)):
+        (ax, ay), (bx, by) = line[i], line[(i + 1) % len(line)]
+        dx, dy = bx - ax, by - ay
+        t = max(0, min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / ((dx * dx + dy * dy) or 1)))
+        q = (ax + dx * t, ay + dy * t)
+        d = math.dist(p, q)
+        if best is None or d < best[0]:
+            best = (d, i, q)
+    return best
+
+
+def area(line):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(line, line[1:] + line[:1]))
+
+
+def merge(base, track, thr):
+    bl, tl = base["line"], track["line"]
+    if (area(bl) > 0) != (area(tl) > 0):
+        bl = bl[::-1]
+    n = len(tl)
+    own = [project(bl, p)[0] > thr for p in tl]
+    if all(own) or not any(own):
+        return
+    # longest circular run of own vertices
+    best, k0 = (0, 0), next(i for i in range(n) if not own[i])
+    i = 0
+    while i < n:
+        j = (k0 + i) % n
+        if own[j]:
+            ln = 0
+            while ln < n and own[(j + ln) % n]:
+                ln += 1
+            if ln > best[0]:
+                best = (ln, j)
+            i += ln
+        else:
+            i += 1
+    ln, r0 = best
+    run = [tl[(r0 + k) % n] for k in range(ln)]
+    _, ia, pa = project(bl, tl[(r0 - 1) % n])
+    _, ib, pb = project(bl, tl[(r0 + ln) % n])
+    shared = [pb]
+    k = (ib + 1) % len(bl)
+    while k != (ia + 1) % len(bl):
+        shared.append(tuple(bl[k]))
+        k = (k + 1) % len(bl)
+    shared.append(pa)
+    line = [list(p) for p in [pa] + run + shared[:-1]]
+    # start at the post again (the projection of the old first point)
+    _, i0, p0 = project(line, tl[0])
+    if math.dist(p0, line[i0]) > 0.05:
+        line.insert(i0 + 1, list(p0))
+        i0 += 1
+    line = line[i0:] + line[:i0]
+    out = []
+    for p in line:
+        q = [round(p[0], 1), round(p[1], 1)]
+        if not out or q != out[-1]:
+            out.append(q)
+    track["line"] = out
+
+
+def shift_turn(base, track):
+    bl, tl = base["line"], track["line"]
+    # the straights' axis: the longest chord of the loop
+    a, b = max(((p, q) for p in bl for q in bl), key=lambda pq: math.dist(*pq))
+    ux, uy = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
+    along = lambda p: p[0] * ux + p[1] * uy
+    across = lambda p: -p[0] * uy + p[1] * ux
+    lo, hi = min(map(along, bl)), max(map(along, bl))
+    r = (max(map(across, bl)) - min(map(across, bl))) / 2
+    # which end the track turns short at: where it reaches least far
+    far_lo = min(map(along, tl)) - lo > hi - max(map(along, tl))
+    shift = (base["length"] - track["length"]) / 2 * Loop(base).scale
+    if far_lo:
+        turn = lambda p: along(p) < lo + r
+        gone = lambda p: lo + r <= along(p) < lo + r + shift
+        move = (ux * shift, uy * shift)
+    else:
+        turn = lambda p: along(p) > hi - r
+        gone = lambda p: hi - r - shift < along(p) <= hi - r
+        move = (-ux * shift, -uy * shift)
+    out = []
+    for p in bl:
+        if gone(p):
+            continue
+        q = [p[0] + move[0], p[1] + move[1]] if turn(p) else p
+        out.append([round(q[0], 1), round(q[1], 1)])
+    track["line"] = out
+
+
+def tangent_chute(loop, s, run, extra, reach=0):
     x, y, ux, uy = loop.point(s)
-    m = (run + TAIL) * loop.scale
-    return {"join": round(s, 1), "length": round(run + TAIL, 1), "line": [[round(x - ux * m, 1), round(y - uy * m, 1)], [round(x, 1), round(y, 1)]], **extra}
+    length = max(run + TAIL, reach)
+    m = length * loop.scale
+    return {"join": round(s, 1), "length": round(length, 1), "line": [[round(x - ux * m, 1), round(y - uy * m, 1)], [round(x, 1), round(y, 1)]], **extra}
 
 
 def run_for(L, join, d):
@@ -117,6 +219,12 @@ def run_for(L, join, d):
 
 
 def build(venue):
+    by_id = {t["id"]: t for t in venue["tracks"]}
+    for kind, base, track, *thr in MERGE.get(venue["id"], []):
+        if kind == "merge":
+            merge(by_id[base], by_id[track], *thr)
+        else:
+            shift_turn(by_id[base], by_id[track])
     loops = {t["id"]: Loop(t) for t in venue["tracks"]}
     spec = STARTS.get(venue["id"], {})
     for t in venue["tracks"]:
@@ -149,7 +257,9 @@ def build(venue):
                     a0, a1 = (st[1][1] - L, st[0][0]) if ch["which"] == 1 else (st[0][1], st[1][0])
                     s = (a0 + (a1 - a0) * ch["frac"]) % L
                 run = max(run_for(L, s, d) for d in ch["distances"])
-                chutes.append(tangent_chute(loop, s, run, extra))
+                chutes.append(tangent_chute(loop, s, run, extra, ch.get("reach", 0)))
+            elif kind == "like":
+                chutes.append({"like": ch["along"], **extra})  # filled in below, once the other track has its chutes
             elif kind == "line":
                 chutes.append({"join": ch["s"], "length": round(max(run_for(L, ch["s"], d) for d in ch["distances"]), 1), "line": ch["line"], **extra})
             elif kind == "follow":
@@ -169,6 +279,17 @@ def build(venue):
             t["chutes"] = chutes
         else:
             t.pop("chutes", None)
+    # "like": the same pocket as another track's first chute, joining this loop where that one ends
+    for t in venue["tracks"]:
+        for i, ch in enumerate(t.get("chutes", [])):
+            if "like" not in ch:
+                continue
+            other = by_id[ch.pop("like")]["chutes"][0]
+            loop = loops[t["id"]]
+            j = loop.nearest(*other["line"][-1])
+            drawn = sum(math.dist(a, b) for a, b in zip(other["line"], other["line"][1:]))
+            run = max(run_for(t["length"], j, d) for d in ch["distances"])
+            t["chutes"][i] = {"join": float(j), "length": round(max(drawn / loop.scale, run), 1), "line": other["line"], **ch}
 
 
 if __name__ == "__main__":
