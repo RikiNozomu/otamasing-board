@@ -2,11 +2,14 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
+import { ScheduleModule } from "@nestjs/schedule";
 import { ServeStaticModule } from "@nestjs/serve-static";
 import { AccessGuard } from "./auth/access.js";
 import { AdminBootstrap } from "./auth/admin-bootstrap.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { SessionService } from "./auth/session.service.js";
+import { BoardStore } from "./board/board-store.js";
+import { BoardGateway } from "./board/board.gateway.js";
 import { ENV, type Env } from "./env.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./me/me.controller.js";
@@ -28,11 +31,12 @@ export class AppModule {
       imports: [
         PrismaModule,
         RedisModule,
+        ScheduleModule.forRoot(),
         // The web app from the same origin, so cookies and socket.io need no CORS. Skipped when not built.
         ...(existsSync(webDist) ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ["/api/{*path}", "/socket.io/{*path}"] })] : []),
       ],
       controllers: [HealthController, AuthController, MeController, RoomsController, InvitesController],
-      providers: [{ provide: ENV, useValue: env }, SessionService, RoomsService, AdminBootstrap, { provide: APP_GUARD, useClass: AccessGuard }],
+      providers: [{ provide: ENV, useValue: env }, SessionService, RoomsService, BoardStore, BoardGateway, AdminBootstrap, { provide: APP_GUARD, useClass: AccessGuard }],
       exports: [ENV, SessionService, RoomsService],
     };
   }

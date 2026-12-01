@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+/**
+ * Live boards: tldraw records travel over socket.io. Only document records (what the board is made of) are
+ * stored and shared; presence (cursors, selections, lasers) is relayed and never stored.
+ */
+export const DOCUMENT_TYPES = ["document", "page", "shape", "binding", "asset", "user"] as const;
+
+export type BoardRecord = { id: string; typeName: string } & Record<string, unknown>;
+/** A board's records by id. */
+export type BoardRecords = Record<string, BoardRecord>;
+
+const recordId = z.string().min(3).max(200);
+
+/** A record whose id matches its type ("shape:abc" is a shape), so no one can store editor-only records. */
+const documentRecord = z
+  .looseObject({ id: recordId, typeName: z.enum(DOCUMENT_TYPES) })
+  .refine((r) => r.id.startsWith(`${r.typeName}:`), "record id does not match its type");
+
+/** What a client sends after its own edit. `seq` counts that client's diffs, so it can recognise the echo. */
+export const boardDiff = z.object({
+  seq: z.number().int().nonnegative(),
+  put: z.array(documentRecord).max(5000),
+  remove: z.array(recordId).max(5000),
+});
+export type BoardDiff = { seq: number; put: BoardRecord[]; remove: string[] };
+
+export const presenceRecord = z
+  .looseObject({ id: recordId, typeName: z.literal("instance_presence"), userId: z.string() })
+  .refine((r) => r.id.startsWith("instance_presence:"), "record id does not match its type");
+
+/** tldraw's user record id for one of our users. */
+export const boardUserId = (userId: string) => `user:${userId}`;
+
+export type JoinReply =
+  | { ok: true; records: BoardRecords; canEdit: boolean; peers: { from: string; record: BoardRecord }[] }
+  | { ok: false; error: string };
+
+/** Server → client. A diff goes to everyone in the room, its sender too, in the order the server stored it. */
+export type ServerEvents = {
+  diff: (m: BoardDiff & { from: string }) => void;
+  /** The whole board again, after the server refused this client's edit. */
+  reset: (m: { records: BoardRecords; canEdit: boolean }) => void;
+  presence: (m: { from: string; record: BoardRecord }) => void;
+  leave: (m: { from: string }) => void;
+  /** The owner switched view-only on or off. */
+  access: (m: { canEdit: boolean }) => void;
+  /** Banned, or the room was deleted. */
+  kicked: (m: { reason: "banned" | "deleted" }) => void;
+};
+
+export type ClientEvents = {
+  join: (roomId: string, reply: (r: JoinReply) => void) => void;
+  diff: (d: BoardDiff) => void;
+  presence: (record: BoardRecord) => void;
+};

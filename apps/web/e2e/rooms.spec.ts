@@ -1,11 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { createRoom, signUp, uniqueName } from "./support";
-
-async function newUser(browser: Browser): Promise<{ page: Page; username: string }> {
-  const page = await (await browser.newContext()).newPage();
-  const { username } = await signUp(page, uniqueName());
-  return { page, username };
-}
+import { expect, test } from "@playwright/test";
+import { createRoom, newUser, signUp } from "./support";
 
 test("a new user starts on an empty room list, and comes back to their latest room", async ({ page }) => {
   await signUp(page);

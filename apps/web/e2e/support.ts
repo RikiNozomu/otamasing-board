@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 
 let n = 0;
 /** A username no other test (or earlier run on the same database) uses. */
@@ -22,4 +22,11 @@ export async function createRoom(page: Page, name = "Japan Cup 2026") {
   await page.getByRole("button", { name: "สร้างห้อง" }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   return page.url().split("/rooms/")[1];
+}
+
+/** Another person, in a browser context of their own. */
+export async function newUser(browser: Browser, contextOptions = {}): Promise<{ page: Page; username: string }> {
+  const page = await (await browser.newContext(contextOptions)).newPage();
+  const { username } = await signUp(page, uniqueName());
+  return { page, username };
 }

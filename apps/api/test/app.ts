@@ -22,7 +22,7 @@ export const TEST_ENV: Env = {
 /** The whole api on the test database and Redis. Close it in afterAll. */
 export async function startApi(env: Partial<Env> = {}): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot({ ...TEST_ENV, ...env })] }).compile();
-  const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>({ logger: false }));
+  const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>({ logger: process.env.TEST_LOG ? undefined : false }));
   await app.init();
   return app;
 }
@@ -32,7 +32,7 @@ export const db = createPrismaClient(inject("databaseUrl"));
 
 /** Empty every table, so each test file starts clean. */
 export async function wipe() {
-  await db.$executeRawUnsafe(`TRUNCATE "User", "Session", "Room", "RoomMember" CASCADE`);
+  await db.$executeRawUnsafe(`TRUNCATE "User", "Session", "Room", "RoomMember", "BoardSnapshot" CASCADE`);
 }
 
 /** Sign up through the api and return a supertest agent that keeps the session cookie. */
