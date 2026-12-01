@@ -406,10 +406,10 @@ function HorsePanel() {
   }
 
   return (
-    <aside aria-label="ม้า" className="absolute top-full left-0 mt-1 max-h-[calc(100vh-8rem)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto border border-band-alt bg-background shadow-md">
+    <aside aria-label="ม้า" className="absolute top-full left-0 mt-1 max-h-[calc(100vh-8rem)] w-80 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto border border-band-alt bg-background shadow-md">
       {!readonly && (
-        <div className="grid gap-3 border-b border-band-alt p-3">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-3 border-b border-band-alt p-3">
+          <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
             <Field label="สีเบอร์">
               <select className={select} value={settings.numberScheme} onChange={(e) => setSetting({ numberScheme: e.currentTarget.value as NumberScheme })}>
                 {NUMBER_SCHEMES.map((s) => (

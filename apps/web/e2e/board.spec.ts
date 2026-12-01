@@ -141,7 +141,13 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await picker.getByLabel("สนาม").selectOption("nakayama");
   await picker.getByLabel("ระยะ (เมตร)").fill("2500");
   await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
-  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2500 ม." })).toBeVisible();
+  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า วงใน 2500 ม." })).toBeVisible();
+
+  // Nakayama has two turf loops: the distance picks one, and the coach can pick the other by hand.
+  await owner.page.getByRole("button", { name: "Nakayama · หญ้า วงใน 2500 ม." }).click();
+  await picker.getByLabel("ลู่").selectOption({ label: "วงนอก" });
+  await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
+  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า วงนอก 2500 ม." })).toBeVisible();
 });
 
 const RACE_FILE = {

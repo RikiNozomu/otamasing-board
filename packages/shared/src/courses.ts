@@ -3,7 +3,8 @@
  * © OpenStreetMap contributors, ODbL; course facts from JRA / keiba.go.jp), with the height profiles dropped: the
  * intro's venues, plus the ones in scripts/venues/board_venues.py here. All in metres, x east and y north. Distances along a track are official metres
  * from the winning post in running order (0 ≤ s < length); the drawn line can be a little shorter, so a distance is
- * placed by its share of the lap.
+ * placed by its share of the lap. Tokyo's chutes are drawn by hand over its OSM pockets to match netkeiba's course
+ * maps (en.netkeiba.com/race/special.html?id=0019); keep them when rebuilding.
  */
 import venues from "./venues.json" with { type: "json" };
 
@@ -15,8 +16,10 @@ export interface Chute {
   length: number;
   /** Its centre line, from the far end to the loop. */
   line: Point[];
-  /** Race distances that start at the far end whatever the arithmetic says (Morioka's mile). */
+  /** Race distances that start up this chute whatever the arithmetic says (Morioka's mile, Tokyo's pockets). */
   distances?: number[];
+  /** What it is laid with, when not the track's surface (Tokyo's dirt mile starts on the turf). */
+  surface?: Surface;
 }
 export interface Track {
   id: string;
@@ -26,7 +29,7 @@ export interface Track {
   homestretch: number;
   /** The running line: a closed loop in running order, from the post. */
   line: Point[];
-  chute?: Chute;
+  chutes?: Chute[];
   /** Distances run on this track, to pick it over another of the same surface (inner or outer course). */
   distances?: number[];
 }
@@ -151,19 +154,24 @@ export const RACE_PRESETS: RacePreset[] = [
 /** `s` on the loop (0 ≤ s < length). */
 export const wrap = (s: number, length: number) => ((s % length) + length) % length;
 
-/** Metres a race runs on the chute before it reaches the loop (0 when it starts on the loop). */
-export function chuteRun(track: Pick<Track, "length" | "chute">, distance: number): number {
-  const c = track.chute;
-  if (c?.distances?.includes(distance)) return Math.max(0, distance - (track.length - c.join));
-  if (!c) return 0;
-  const back = c.join - wrap(-distance, track.length);
-  return back > 0 && back <= c.length * 1.05 ? back : 0;
+/** The chute a race starts up, and the metres it runs there before it reaches the loop. */
+export function chuteFor(track: Pick<Track, "length" | "chutes">, distance: number): { chute: Chute; run: number } | undefined {
+  const chutes = track.chutes ?? [];
+  const listed = chutes.find((c) => c.distances?.includes(distance));
+  if (listed) {
+    const run = distance - (track.length - listed.join);
+    return run > 0 ? { chute: listed, run } : undefined;
+  }
+  for (const chute of chutes) {
+    const run = chute.join - wrap(-distance, track.length);
+    if (run > 0 && run <= chute.length * 1.05) return { chute, run };
+  }
 }
 
 /** The race's path on the loop in running order, as [from, to] pieces inside 0..length (laps and all). */
-export function racePieces(track: Pick<Track, "length" | "chute">, distance: number): [number, number][] {
+export function racePieces(track: Pick<Track, "length" | "chutes">, distance: number): [number, number][] {
   const L = track.length;
-  let left = distance - chuteRun(track, distance);
+  let left = distance - (chuteFor(track, distance)?.run ?? 0);
   let s = wrap(-left, L);
   const out: [number, number][] = [];
   while (left > 1e-6) {
@@ -212,13 +220,12 @@ export function raceLayout(track: Track, distance: number, every = 200) {
   const scale = at[at.length - 1]! / track.length;
   const onLoop = (s: number) => along(loop, at, wrap(s, track.length) * scale);
 
-  const chute = track.chute;
+  const { chute, run = 0 } = chuteFor(track, distance) ?? {};
   const cAt = chute ? lengths(chute.line) : [];
   const cLen = cAt[cAt.length - 1] ?? 0;
   /** `m` official metres up the chute from where it joins the loop. */
   const onChute = (m: number) => along(chute!.line, cAt, cLen - (m * cLen) / chute!.length);
 
-  const run = chuteRun(track, distance);
   const path: Point[][] = [];
   if (run > 0) {
     const from = onChute(run);
@@ -235,15 +242,4 @@ export function raceLayout(track: Track, distance: number, every = 200) {
   const marks: { remaining: number; spot: Spot }[] = [];
   for (let r = every; r < distance; r += every) marks.push({ remaining: r, spot: spotAt(r) });
   return { path, start: spotAt(distance), post: onLoop(0), marks };
-}
-
-/** The box around everything drawn for a venue. */
-export function venueBounds(venue: Venue) {
-  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-  const lines = [...venue.outline, ...venue.tracks.flatMap((t) => [t.line, ...(t.chute ? [t.chute.line] : [])])];
-  for (const line of lines)
-    for (const [x, y] of line) {
-      [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)];
-    }
-  return { minX, minY, maxX, maxY };
 }
