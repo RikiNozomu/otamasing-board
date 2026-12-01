@@ -110,8 +110,9 @@ STARTS = {
 # ("merge", base, track, thr): `track` keeps only its longest stretch more than `thr` m off `base`, and runs on base's line elsewhere.
 # ("shift", base, track): `track` is `base` with the far turn (the end where track turned short) moved up the straights,
 #   so the two share both straights and the shorter loop turns early with the same bend (Oi's inner course).
-# ("inset", track, metres): move `track` that far inside its own loop, so two loops sit side by side with a small gap.
-MERGE = {"ohi": [("merge", "inner", "outer", 20), ("shift", "outer", "inner"), ("inset", "inner", 31)]}
+# ("inset", track, metres, other): move `track` that far inside its own loop, and at least that far from `other`,
+#   so two loops sit side by side with a small even gap.
+MERGE = {"ohi": [("merge", "inner", "outer", 20), ("shift", "outer", "inner"), ("inset", "inner", 26, "outer")]}
 
 
 def project(line, p):
@@ -208,7 +209,7 @@ def shift_turn(base, track):
     track["line"] = out
 
 
-def inset(track, d):
+def inset(track, d, other):
     pts = track["line"]
     sign = 1 if area(pts) > 0 else -1  # left of travel is inside on an anticlockwise loop
     n = len(pts)
@@ -222,7 +223,11 @@ def inset(track, d):
         mx, my = normals[0][0] + normals[1][0], normals[0][1] + normals[1][1]
         ln = math.hypot(mx, my) or 1
         cos = max(0.5, (mx * normals[0][0] + my * normals[0][1]) / ln)  # miter, capped at 2x
-        out.append([round(bx + mx / ln * d / cos, 1), round(by + my / ln * d / cos, 1)])
+        p = (bx + mx / ln * d / cos, by + my / ln * d / cos)
+        gap, _, q = project(other["line"], p)
+        if 0 < gap < d:  # where the straights taper, keep clear of the other loop
+            p = (q[0] + (p[0] - q[0]) * d / gap, q[1] + (p[1] - q[1]) * d / gap)
+        out.append([round(p[0], 1), round(p[1], 1)])
     track["line"] = out
 
 
@@ -245,7 +250,7 @@ def build(venue):
         elif kind == "shift":
             shift_turn(by_id[base], by_id[track])
         else:
-            inset(by_id[base], track)
+            inset(by_id[base], track, by_id[thr[0]])
     loops = {t["id"]: Loop(t) for t in venue["tracks"]}
     spec = STARTS.get(venue["id"], {})
     for t in venue["tracks"]:
