@@ -5,6 +5,7 @@ import { createRoomBody, inviteBody, type RoomDetail, type RoomSummary, updateRo
 import { CurrentUser } from "../auth/access.js";
 import { toPerson } from "../auth/person.js";
 import { parseBody } from "../common/zod.js";
+import { BoardGateway } from "../board/board.gateway.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { RoomsService } from "./rooms.service.js";
 
@@ -15,6 +16,7 @@ export class RoomsController {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(RoomsService) private readonly rooms: RoomsService,
+    @Inject(BoardGateway) private readonly board: BoardGateway,
   ) {}
 
   /** The rooms this user owns or was invited to, latest activity first. */
@@ -50,7 +52,9 @@ export class RoomsController {
   @Patch(":id")
   async update(@CurrentUser() user: User, @Param("id") id: string, @Body() body: unknown): Promise<RoomDetail> {
     await this.rooms.ownerAccess(id, user);
-    await this.prisma.db.room.update({ where: { id }, data: parseBody(updateRoomBody, body) });
+    const data = parseBody(updateRoomBody, body);
+    await this.prisma.db.room.update({ where: { id }, data });
+    if (data.membersCanEdit !== undefined) await this.board.refreshAccess(id);
     return this.detail(id, user);
   }
 
@@ -59,6 +63,7 @@ export class RoomsController {
   async remove(@CurrentUser() user: User, @Param("id") id: string) {
     await this.rooms.ownerAccess(id, user);
     await this.prisma.db.room.delete({ where: { id } });
+    await this.board.kick(id, "deleted");
   }
 
   /** Add someone by username. A banned user must be unbanned first. */
@@ -84,6 +89,7 @@ export class RoomsController {
       create: { roomId: id, userId, banned: true },
       update: { banned: true },
     });
+    await this.board.kick(id, "banned", userId);
     return this.detail(id, user);
   }
 

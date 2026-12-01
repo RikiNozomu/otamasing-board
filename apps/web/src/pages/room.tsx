@@ -1,9 +1,11 @@
 import type { RoomDetail } from "@board/shared/rooms";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { Board } from "../board/board";
 import { SiteHeader } from "../components/site-header";
 import { Avatar, Button } from "../components/ui";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { lastRoom } from "../lib/last-room";
 import { RoomSettings } from "./room-settings";
 
@@ -13,6 +15,7 @@ export function RoomPage() {
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const { me } = useAuth();
 
   useEffect(() => {
     setRoom(null);
@@ -57,8 +60,20 @@ export function RoomPage() {
               </Button>
             )}
           </div>
-          <main className="grid flex-1 place-items-center bg-board-ground text-on-navy-muted" data-testid="board">
-            กระดานจะมาใน PR ถัดไป
+          <main className="relative flex-1 bg-board-ground" data-testid="board">
+            {me && (
+              <Board
+                key={room.id}
+                roomId={room.id}
+                me={me}
+                onAccess={(canEdit) => setRoom((r) => r && { ...r, canEdit })}
+                onKicked={(reason) => {
+                  lastRoom.clear();
+                  setRoom(null);
+                  setError(reason === "banned" ? "คุณถูกแบนจากห้องนี้" : "ห้องนี้ถูกลบแล้ว");
+                }}
+              />
+            )}
           </main>
           {settings && room.isOwner && <RoomSettings room={room} onChange={setRoom} onClose={() => setSettings(false)} />}
         </>
