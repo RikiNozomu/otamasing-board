@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RACE_PRESETS, raceLayout, trackFor, venueById, venueByName, VENUES } from "./courses.js";
+import { RACE_PRESETS, raceLayout, trackFor, trackWidth, venueById, venueByName, VENUES } from "./courses.js";
 
 const pathLength = (path: [number, number][][]) =>
   path.reduce((t, line) => t + line.slice(1).reduce((u, p, i) => u + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0), 0);
@@ -14,6 +14,12 @@ describe("courses", () => {
     expect(venueByName("Oi")?.id).toBe("ohi");
     expect(venueByName("Kyoto Racecourse")?.id).toBe("kyoto");
     expect(venueByName("Sha Tin")).toBeUndefined();
+  });
+  it("knows each track's real width, with a default where none is published", () => {
+    const kyoto = venueById("kyoto")!;
+    expect(trackWidth(kyoto, kyoto.tracks.find((t) => t.id === "turf-outer")!)).toBe(31);
+    const sonoda = venueById("sonoda")!;
+    expect(trackWidth(sonoda, sonoda.tracks[0]!)).toBe(16);
   });
   it("picks the inner or outer course by distance", () => {
     expect(trackFor(venueById("nakayama")!, "Turf", 2500)!.id).toBe("turf-inner"); // Arima Kinen

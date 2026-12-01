@@ -43,6 +43,30 @@ export interface Venue {
 export const VENUES = venues as Venue[];
 export const venueById = (id: string) => VENUES.find((v) => v.id === id);
 
+/**
+ * Track widths in metres. JRA: the A course from jra.go.jp's course pages, the middle of the range where one is given
+ * (Tokyo turf 31–41 m → 36). NAR: Japanese Wikipedia. Sonoda and Mombetsu's main track have no published figure and
+ * use the surface's default.
+ */
+const TRACK_WIDTH: Record<string, number> = {
+  "tokyo/turf": 36, "tokyo/dirt": 25,
+  "nakayama/turf-inner": 26, "nakayama/turf-outer": 28, "nakayama/dirt": 22.5,
+  "kyoto/turf-inner": 32.5, "kyoto/turf-outer": 31, "kyoto/dirt": 25,
+  "hanshin/turf-inner": 26, "hanshin/turf-outer": 26.5, "hanshin/dirt": 23.5,
+  "chukyo/turf": 29, "chukyo/dirt": 25,
+  "niigata/turf-inner": 25, "niigata/turf-outer": 25, "niigata/dirt": 20,
+  "fukushima/turf": 26, "fukushima/dirt": 22.5,
+  "kokura/turf": 30, "kokura/dirt": 24,
+  "sapporo/turf": 26, "sapporo/dirt": 20,
+  "hakodate/turf": 29, "hakodate/dirt": 20,
+  "ohi/outer": 25, "ohi/inner": 25,
+  "funabashi/outer": 25, "funabashi/inner": 20,
+  "kawasaki/dirt": 25, "urawa/dirt": 20, "kanazawa/dirt": 20, "kochi/dirt": 24.5, "saga/dirt": 24,
+  "morioka/dirt": 25, "morioka/turf": 25,
+};
+const DEFAULT_WIDTH: Record<Surface, number> = { Turf: 20, Dirt: 16 };
+export const trackWidth = (venue: Venue, track: Track) => TRACK_WIDTH[`${venue.id}/${track.id}`] ?? DEFAULT_WIDTH[track.surface];
+
 const ALIASES: Record<string, string> = { oi: "ohi", tck: "ohi", tokyocitykeiba: "ohi" };
 /** The venue a race file names ("Tokyo", "Oi", "Kyoto Racecourse"), if the board has it. */
 export function venueByName(name: string) {

@@ -6,6 +6,7 @@ import {
   type Surface,
   type Track,
   trackFor,
+  trackWidth,
   type Venue,
   venueBounds,
   venueById,
@@ -42,10 +43,7 @@ const SCALE = 8;
 const K = SCALE / 2;
 const MARGIN = 140 * K;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
-const BAND: Record<Surface, { color: string; width: number }> = {
-  Turf: { color: "#2E9E5B", width: 20 },
-  Dirt: { color: "#C8A15A", width: 16 },
-};
+const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
 /**
  * Page pixels between two stalls at the gate (1.25 m), whatever the horses' size, so the track keeps its width; odd
  * stalls stand `STAGGER` (times the horse size) ahead of even ones so bigger discs don't overlap.
@@ -128,14 +126,14 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
   };
 
   // The race's track goes on top, wide enough for the page's runners abreast; `edge` is its half width in metres.
-  const bandPx = (t: Track) => Math.max(BAND[t.surface].width * SCALE, t === track ? field * STALL + 8 : 0);
+  const bandPx = (t: Track) => Math.max(trackWidth(venue, t) * SCALE, t === track ? field * STALL + 8 : 0);
   const edge = track ? bandPx(track) / 2 / SCALE : 0;
   const rail = edge + 1 + (2 * K) / SCALE; // in the infield, 1 m clear of the band, so it never sits under the runners
   const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
   return (
     <SVGContainer>
       {bands.map((t) => (
-        <g key={t.id} stroke={BAND[t.surface].color} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
+        <g key={t.id} stroke={BAND[t.surface]} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
           <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
           {t.chute && <path d={svgPath(t.chute.line.map(([x, y]) => px(x, y)))} strokeLinecap="round" />}
         </g>
