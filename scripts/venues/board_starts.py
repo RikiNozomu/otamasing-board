@@ -93,7 +93,7 @@ STARTS = {
         "inner": {"distances": [1400]},
     },
     "ohi": {
-        "outer": {"distances": [1000, 1200, 1400, 1700, 1800, 2000, 2400, 2600], "chutes": [c(BACK, 1400)]},
+        "outer": {"distances": [1000, 1200, 1400, 1700, 1800, 2000, 2400, 2600], "chutes": [c(bend(1, 0.85), 1400)]},
         "inner": {"distances": [1500, 1600]},
     },
     "kawasaki": {"dirt": {"distances": [900, 1400, 1500, 1600, 2000, 2100], "chutes": [{"kind": "keep", "distances": [1600]}]}},
