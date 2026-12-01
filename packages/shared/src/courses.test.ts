@@ -67,7 +67,8 @@ describe("courses", () => {
           if (c) expect(c.run, `${v.id} ${t.id} ${d}`).toBeLessThanOrEqual(c.chute.length + 1);
           const { path } = raceLayout(t, d);
           const drawn = pathLength(path);
-          expect(drawn / d, `${v.id} ${t.id} ${d}`).toBeGreaterThan(0.85);
+          // Oi's inner loop sits a gap inside the outer one (Nopphorn), so it draws about 16 % short.
+          expect(drawn / d, `${v.id} ${t.id} ${d}`).toBeGreaterThan(v.id === "ohi" && t.id === "inner" ? 0.8 : 0.85);
           expect(drawn / d, `${v.id} ${t.id} ${d}`).toBeLessThan(1.1);
         }
       }
