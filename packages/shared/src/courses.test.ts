@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RACE_PRESETS, raceLayout, trackFor, venueById, VENUES } from "./courses.js";
+import { RACE_PRESETS, raceLayout, trackFor, venueById, venueByName, VENUES } from "./courses.js";
 
 const pathLength = (path: [number, number][][]) =>
   path.reduce((t, line) => t + line.slice(1).reduce((u, p, i) => u + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0), 0);
@@ -9,6 +9,12 @@ describe("courses", () => {
     for (const p of RACE_PRESETS) expect(trackFor(venueById(p.venue)!, p.surface, p.distance), p.name).toBeDefined();
   });
 
+  it("finds a venue by the name a race file gives", () => {
+    expect(venueByName("Tokyo")?.id).toBe("tokyo");
+    expect(venueByName("Oi")?.id).toBe("ohi");
+    expect(venueByName("Kyoto Racecourse")?.id).toBe("kyoto");
+    expect(venueByName("Sha Tin")).toBeUndefined();
+  });
   it("picks the inner or outer course by distance", () => {
     expect(trackFor(venueById("nakayama")!, "Turf", 2500)!.id).toBe("turf-inner"); // Arima Kinen
     expect(trackFor(venueById("hanshin")!, "Turf", 1600)!.id).toBe("turf-outer"); // Oka Sho

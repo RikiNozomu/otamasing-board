@@ -212,6 +212,27 @@ export function placeCourse(editor: Editor, props: CourseShape["props"]) {
 }
 
 /**
+ * Page points of the starting gate: stall 1 on the running line at the start, the rest abreast outward, `gap`
+ * page pixels apart. Undefined without a course.
+ */
+export function startGate(editor: Editor, count: number, gap: number): Vec[] | undefined {
+  const course = pageCourse(editor);
+  const venue = course && venueById(course.props.venue);
+  const track = venue && trackFor(venue, course.props.surface as Surface, course.props.distance);
+  if (!track) return;
+  const { start } = raceLayout(track, course.props.distance);
+  const mid = track.line.reduce(([sx, sy], [x, y]) => [sx + x / track.line.length, sy + y / track.line.length], [0, 0]);
+  let [nx, ny] = [-start.dy, start.dx];
+  if (nx * (start.x - mid[0]!) + ny * (start.y - mid[1]!) < 0) [nx, ny] = [-nx, -ny];
+  const { px } = frameOf(venue);
+  const toPage = editor.getShapePageTransform(course);
+  return Array.from({ length: count }, (_, i) => {
+    const m = ((i + 0.5) * gap) / SCALE;
+    return Vec.From(toPage.applyToPoint(Vec.FromArray(px(start.x + nx * m, start.y + ny * m))));
+  });
+}
+
+/**
  * Turn everything on the page by `delta` radians round the middle of the course (or of everything, without one),
  * so the course and what is drawn on it stay together.
  */
@@ -219,7 +240,19 @@ export function rotateBoard(editor: Editor, delta: number, mark = true) {
   const shapes = editor.getCurrentPageShapes().filter((s) => s.parentId === editor.getCurrentPageId());
   if (!shapes.length) return;
   if (mark) editor.markHistoryStoppingPoint("rotate board");
-  editor.run(() => editor.rotateShapesBy(shapes, delta, { center: boardCenter(editor) }), { ignoreShapeLock: true });
+  editor.run(
+    () => {
+      editor.rotateShapesBy(shapes, delta, { center: boardCenter(editor) });
+      // Horses move with the board but stay upright, so their numbers and names stay readable.
+      for (const s of shapes) {
+        if (s.type !== "horse") continue;
+        const c = editor.getShapePageBounds(s.id)!.center;
+        const r = editor.getShapeGeometry(s.id).bounds.w / 2;
+        editor.updateShape({ id: s.id, type: "horse", rotation: 0, x: c.x - r, y: c.y - r });
+      }
+    },
+    { ignoreShapeLock: true },
+  );
 }
 const boardCenter = (editor: Editor) => {
   const course = pageCourse(editor);

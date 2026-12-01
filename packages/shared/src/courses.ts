@@ -43,6 +43,14 @@ export interface Venue {
 export const VENUES = venues as Venue[];
 export const venueById = (id: string) => VENUES.find((v) => v.id === id);
 
+const ALIASES: Record<string, string> = { oi: "ohi", tck: "ohi", tokyocitykeiba: "ohi" };
+/** The venue a race file names ("Tokyo", "Oi", "Kyoto Racecourse"), if the board has it. */
+export function venueByName(name: string) {
+  const key = name.toLowerCase().replace(/racecourse|[^a-z]/g, "");
+  const id = ALIASES[key] ?? key;
+  return VENUES.find((v) => v.id === id || v.name.toLowerCase().replace(/[^a-z]/g, "") === id);
+}
+
 /** The track a race of this surface and distance runs on (inner or outer course). */
 export function trackFor(venue: Venue, surface: Surface, distance: number): Track | undefined {
   const same = venue.tracks.filter((t) => t.surface === surface);
