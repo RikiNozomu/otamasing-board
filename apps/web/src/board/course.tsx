@@ -1,5 +1,5 @@
 import {
-  GRADED_DISTANCES,
+  chuteFor,
   RACE_PRESETS,
   raceLayout,
   type Spot,
@@ -25,12 +25,12 @@ import {
   useValue,
   Vec,
 } from "tldraw";
-import { Button, Field, Input } from "../components/ui";
+import { Button, Field } from "../components/ui";
 
 declare module "tldraw" {
   interface TLGlobalShapePropsMap {
-    /** `track`: the loop picked by hand (a track id); without it the distance picks one. */
-    course: { venue: string; surface: string; distance: number; track?: string };
+    /** `track`: the loop picked by hand (a track id); without it the distance picks one. `hideUnused`: draw only the race's own track and chute. */
+    course: { venue: string; surface: string; distance: number; track?: string; hideUnused?: boolean };
   }
 }
 export type CourseShape = TLShape<"course">;
@@ -112,8 +112,20 @@ export function courseTitle(p: CourseShape["props"]) {
   const venue = venueById(p.venue);
   if (!venue) return "ยังไม่ได้เลือกสนาม";
   const track = courseTrack(venue, p);
+  return `${venue.name} · ${runLabel(venue, p.surface as Surface, p.distance, track)}`;
+}
+
+/** "หญ้า 2500 ม. วงใน": surface, distance, and the loop where the venue has two of that surface. */
+function runLabel(venue: Venue, surface: Surface, distance: number, track?: Track) {
   const loop = track ? loopName(venue, track) : "";
-  return `${venue.name} · ${SURFACE_TH[p.surface as Surface] ?? p.surface}${loop ? ` ${loop}` : ""} ${p.distance} ม.`;
+  return `${SURFACE_TH[surface] ?? surface} ${distance} ม.${loop ? ` ${loop}` : ""}`;
+}
+
+/** Every race a venue runs, from its course map: turf first, then by distance. Values are "track:distance". */
+function runsAt(venue: Venue) {
+  return venue.tracks
+    .flatMap((t) => (t.distances ?? []).map((d) => ({ value: `${t.id}:${d}`, track: t, distance: d, label: runLabel(venue, t.surface, d, t) })))
+    .sort((a, b) => a.track.surface.localeCompare(b.track.surface, "en", { sensitivity: "base" }) * -1 || a.distance - b.distance || a.label.localeCompare(b.label));
 }
 
 /** Just the tracks, the finish, the start and a thin dashed line every 200 m. */
@@ -148,14 +160,22 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
       </text>
     );
   };
-  const bands = [...venue.tracks].sort((a, b) => (a === track ? 1 : b === track ? -1 : a.surface === b.surface ? 0 : a.surface === "Turf" ? -1 : 1));
+  const used = shape.props.hideUnused && track ? chuteFor(track, shape.props.distance)?.chute : undefined;
+  const shownTracks = shape.props.hideUnused && track ? [track] : venue.tracks;
+  // One layer per surface, see-through as a whole, so where loops and chutes of a surface share ground they read as one track.
+  const surfaces: Surface[] = track?.surface === "Turf" ? ["Dirt", "Turf"] : ["Turf", "Dirt"]; // the race's surface on top
+  const pieces = shownTracks.flatMap((t) => [
+    { key: t.id, surface: t.surface, width: bandPx(t), d: svgPath(t.line.map(([x, y]) => px(x, y))) + "Z" },
+    ...(t.chutes ?? [])
+      .filter((c) => !shape.props.hideUnused || c === used)
+      .map((c, i) => ({ key: `${t.id}-${i}`, surface: c.surface ?? t.surface, width: bandPx(t), d: svgPath(c.line.map(([x, y]) => px(x, y))) })),
+  ]);
   return (
     <SVGContainer>
-      {bands.map((t) => (
-        <g key={t.id} stroke={BAND[t.surface]} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
-          <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
-          {t.chutes?.map((c, i) => (
-            <path key={i} d={svgPath(c.line.map(([x, y]) => px(x, y)))} stroke={c.surface && BAND[c.surface]} strokeLinecap="round" />
+      {surfaces.map((sf) => (
+        <g key={sf} opacity={0.35} stroke={BAND[sf]} fill="none" strokeLinejoin="round" strokeLinecap="round">
+          {pieces.filter((p) => p.surface === sf).map((p) => (
+            <path key={p.key} d={p.d} strokeWidth={p.width} />
           ))}
         </g>
       ))}
@@ -193,7 +213,7 @@ function Arrow({ from, px }: { from: Spot; px: (x: number, y: number) => [number
 /** The course of the race being planned: a locked background picture at the back of the page. */
 export class CourseShapeUtil extends ShapeUtil<CourseShape> {
   static override type = "course" as const;
-  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber, track: T.string.optional() };
+  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber, track: T.string.optional(), hideUnused: T.boolean.optional() };
 
   getDefaultProps(): CourseShape["props"] {
     return { venue: "tokyo", surface: "Turf", distance: 2400 };
@@ -278,14 +298,8 @@ export function rotateBoard(editor: Editor, delta: number, mark = true) {
   if (mark) editor.markHistoryStoppingPoint("rotate board");
   editor.run(
     () => {
+      // Horses stay upright on their own (HorseShapeUtil.onBeforeUpdate).
       editor.rotateShapesBy(shapes, delta, { center: boardCenter(editor) });
-      // Horses move with the board but stay upright, so their numbers and names stay readable.
-      for (const s of shapes) {
-        if (s.type !== "horse") continue;
-        const c = editor.getShapePageBounds(s.id)!.center;
-        const r = editor.getShapeGeometry(s.id).bounds.w / 2;
-        editor.updateShape({ id: s.id, type: "horse", rotation: 0, x: c.x - r, y: c.y - r });
-      }
     },
     { ignoreShapeLock: true },
   );
@@ -400,31 +414,25 @@ const select = "h-10 w-full border border-band-alt bg-background px-2 text-base 
 function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onDone: () => void }) {
   const editor = useEditor();
   const [venueId, setVenueId] = useState(current?.venue ?? "tokyo");
-  const [surface, setSurface] = useState<Surface>((current?.surface as Surface) ?? "Turf");
-  const [distance, setDistance] = useState(String(current?.distance ?? 2400));
-  const [loop, setLoop] = useState(current?.track ?? "");
+  const [run, setRun] = useState(() => {
+    const v = current && venueById(current.venue);
+    return v ? `${courseTrack(v, current)?.id}:${current.distance}` : "turf:2400";
+  });
   const venue = venueById(venueId)!;
-  const surfaces = [...new Set(venue.tracks.map((t) => t.surface))];
-  const shownSurface = surfaces.includes(surface) ? surface : surfaces[0]!;
-  const suggested = GRADED_DISTANCES[venueId]?.[shownSurface] ?? [];
-  const metres = Number(distance);
-  const valid = Number.isInteger(metres) && metres >= 800 && metres <= 4300;
-  const loops = venue.tracks.filter((t) => t.surface === shownSurface);
-  const auto = trackFor(venue, shownSurface, metres);
-  const shownLoop = loops.some((t) => t.id === loop) ? loop : "";
+  const runs = runsAt(venue);
+  const shown = runs.find((r) => r.value === run) ?? runs[0]!;
+  const [hideUnused, setHideUnused] = useState(current?.hideUnused ?? false);
 
   function pickRace(name: string) {
     const p = RACE_PRESETS.find((r) => r.name === name);
-    if (!p) return;
+    const v = p && venueById(p.venue);
+    if (!p || !v) return;
     setVenueId(p.venue);
-    setSurface(p.surface);
-    setDistance(String(p.distance));
-    setLoop("");
+    setRun(`${trackFor(v, p.surface, p.distance)?.id}:${p.distance}`);
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!valid) return;
-    placeCourse(editor, { venue: venueId, surface: shownSurface, distance: metres, track: shownLoop || undefined });
+    placeCourse(editor, { venue: venueId, surface: shown.track.surface, distance: shown.distance, track: shown.track.id, hideUnused });
     onDone();
   }
 
@@ -451,39 +459,21 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
           ))}
         </select>
       </Field>
-      <fieldset className="grid gap-1">
-        <legend className="mb-1 text-sm font-medium text-ink">พื้น</legend>
-        <div className="flex gap-4">
-          {surfaces.map((s) => (
-            <label key={s} className="flex items-center gap-2">
-              <input type="radio" name="surface" checked={s === shownSurface} onChange={() => setSurface(s)} className="accent-royal" />
-              {SURFACE_TH[s]}
-            </label>
+      <Field label="ระยะ">
+        <select className={select} value={shown.value} onChange={(e) => setRun(e.currentTarget.value)}>
+          {runs.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
           ))}
-        </div>
-      </fieldset>
-      <Field label="ระยะ (เมตร)" hint={suggested.length ? `ระยะเรซ grade: ${suggested.join(", ")}` : undefined}>
-        <Input type="number" min={800} max={4300} step={100} list="course-distances" value={distance} onChange={(e) => setDistance(e.currentTarget.value)} required />
-        <datalist id="course-distances">
-          {suggested.map((d) => (
-            <option key={d} value={d} />
-          ))}
-        </datalist>
+        </select>
       </Field>
-      {loops.length > 1 && (
-        <Field label="ลู่">
-          <select className={select} value={shownLoop} onChange={(e) => setLoop(e.currentTarget.value)}>
-            <option value="">อัตโนมัติตามระยะ{auto ? ` (${loopName(venue, auto)})` : ""}</option>
-            {loops.map((t) => (
-              <option key={t.id} value={t.id}>
-                {loopName(venue, t)}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" checked={hideUnused} onChange={(e) => setHideUnused(e.currentTarget.checked)} className="accent-royal" />
+        ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้
+      </label>
       <div className="flex gap-2">
-        <Button type="submit" disabled={!valid}>
+        <Button type="submit">
           {current ? "เปลี่ยนสนาม" : "วางสนาม"}
         </Button>
         {current && (

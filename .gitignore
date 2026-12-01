@@ -11,3 +11,4 @@ blob-report/
 !.env.example
 .DS_Store
 dump.rdb
+__pycache__/

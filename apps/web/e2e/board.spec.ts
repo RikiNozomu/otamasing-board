@@ -108,7 +108,7 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await owner.page.getByRole("button", { name: "เลือกสนาม" }).click();
   const picker = owner.page.getByRole("form", { name: "เลือกสนาม" });
   await picker.getByLabel("เรซ G1 / JpnI (ไม่บังคับ)").selectOption("Japan Cup");
-  await expect(picker.getByLabel("ระยะ (เมตร)")).toHaveValue("2400");
+  await expect(picker.getByLabel("ระยะ")).toHaveValue("turf:2400");
   await picker.getByRole("button", { name: "วางสนาม" }).click();
   for (const page of [owner.page, guest.page]) {
     await expect(page.locator(".tl-shape").getByText("ปล่อยตัว 2400")).toBeAttached();
@@ -139,15 +139,24 @@ test("a course goes on the page from a race preset, and turning the board turns 
 
   await owner.page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." }).click();
   await picker.getByLabel("สนาม").selectOption("nakayama");
-  await picker.getByLabel("ระยะ (เมตร)").fill("2500");
+  // Only the races the venue runs are offered, with the loop where it has two.
+  await expect(picker.getByLabel("ระยะ").locator("option", { hasText: "หญ้า 2400 ม." })).toHaveCount(0);
+  await picker.getByLabel("ระยะ").selectOption({ label: "หญ้า 2500 ม. วงใน" });
   await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
-  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า วงใน 2500 ม." })).toBeVisible();
+  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2500 ม. วงใน" })).toBeVisible();
 
-  // Nakayama has two turf loops: the distance picks one, and the coach can pick the other by hand.
-  await owner.page.getByRole("button", { name: "Nakayama · หญ้า วงใน 2500 ม." }).click();
-  await picker.getByLabel("ลู่").selectOption({ label: "วงนอก" });
+  await owner.page.getByRole("button", { name: "Nakayama · หญ้า 2500 ม. วงใน" }).click();
+  await picker.getByLabel("ระยะ").selectOption({ label: "หญ้า 2600 ม. วงนอก" });
   await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
-  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า วงนอก 2500 ม." })).toBeVisible();
+  await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" })).toBeVisible();
+
+  // Hiding the unused loops leaves just the outer turf loop (2600 starts on it, no chute).
+  const bands = guest.page.locator('.tl-shape[data-shape-type="course"] g[opacity] > path');
+  await expect.poll(() => bands.count()).toBeGreaterThan(2);
+  await owner.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" }).click();
+  await picker.getByLabel("ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้").check();
+  await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
+  await expect(bands).toHaveCount(1);
 });
 
 const RACE_FILE = {
@@ -251,6 +260,13 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await expect(guest.page.getByRole("button", { name: "ตั้งตรง (15°)" })).toHaveCount(0); // a viewer has no turn buttons
   await expect.poll(async () => (await transform()).e).not.toBe(before.e);
   expect((await transform()).b).toBe(0);
+  // So does turning a selection of horses.
+  const turned = await transform();
+  await owner.page.keyboard.press("ControlOrMeta+a");
+  await owner.page.keyboard.press("Shift+Period");
+  await expect.poll(async () => (await transform()).e).not.toBe(turned.e);
+  expect((await transform()).b).toBe(0);
+  await owner.page.keyboard.press("Escape");
 
   // A viewer sees the list but can't change it.
   await guest.page.getByRole("button", { name: "ม้า", exact: true }).click();
