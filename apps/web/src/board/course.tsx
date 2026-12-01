@@ -92,7 +92,7 @@ function frameOf(p: CourseShape["props"]) {
   const rot = (x: number, y: number): [number, number] => [x * c - y * s, x * s + y * c];
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const t of venue.tracks)
-    for (const [x, y] of [...t.line, ...(t.chute?.line ?? [])].map(([x, y]) => rot(x, y)))
+    for (const [x, y] of [t.line, ...(t.chutes ?? []).map((c) => c.line)].flat().map(([x, y]) => rot(x, y)))
       [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)];
   return {
     venue,
@@ -154,7 +154,9 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
       {bands.map((t) => (
         <g key={t.id} stroke={BAND[t.surface]} strokeWidth={bandPx(t)} strokeOpacity={0.35} fill="none" strokeLinejoin="round">
           <path d={svgPath(t.line.map(([x, y]) => px(x, y))) + "Z"} />
-          {t.chute && <path d={svgPath(t.chute.line.map(([x, y]) => px(x, y)))} strokeLinecap="round" />}
+          {t.chutes?.map((c, i) => (
+            <path key={i} d={svgPath(c.line.map(([x, y]) => px(x, y)))} stroke={c.surface && BAND[c.surface]} strokeLinecap="round" />
+          ))}
         </g>
       ))}
       {layout && (

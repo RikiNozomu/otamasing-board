@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RACE_PRESETS, raceLayout, trackFor, trackWidth, venueById, venueByName, VENUES } from "./courses.js";
+import { chuteFor, RACE_PRESETS, raceLayout, trackFor, trackWidth, venueById, venueByName, VENUES } from "./courses.js";
 
 const pathLength = (path: [number, number][][]) =>
   path.reduce((t, line) => t + line.slice(1).reduce((u, p, i) => u + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0), 0);
@@ -42,5 +42,19 @@ describe("courses", () => {
     const { path, start } = raceLayout(t, 1600);
     expect(path).toHaveLength(2); // the chute, then the loop to the post
     expect(path[0]![0]).toEqual([start.x, start.y]);
+  });
+
+  it("starts each Tokyo race in its own pocket, as the JRA course maps show", () => {
+    const tokyo = venueById("tokyo")!;
+    const turf = trackFor(tokyo, "Turf", 2000)!;
+    const dirt = trackFor(tokyo, "Dirt", 1600)!;
+    const chute = (t: typeof turf, d: number) => chuteFor(t, d)?.chute.line[0];
+    expect(chute(turf, 1600)).toEqual([-309.5, -187.3]); // straight on from the back straight
+    expect(chute(turf, 1800)).toEqual([-401.8, -79.8]); // the diagonal out of the 2nd-corner pocket
+    expect(chute(turf, 2000)).toEqual([-388, 92]); // the 1st-corner pocket
+    expect(chute(turf, 1400)).toBeUndefined(); // on the back straight itself
+    const { start } = raceLayout(dirt, 1600);
+    expect(start.y).toBeCloseTo(-156, 0); // in line with the dirt back straight, not on the diagonal
+    expect(chuteFor(dirt, 1600)!.chute.surface).toBe("Turf");
   });
 });
