@@ -69,6 +69,10 @@ const TRACK_WIDTH: Record<string, number> = {
 };
 const DEFAULT_WIDTH: Record<Surface, number> = { Turf: 20, Dirt: 16 };
 export const trackWidth = (venue: Venue, track: Track) => TRACK_WIDTH[`${venue.id}/${track.id}`] ?? DEFAULT_WIDTH[track.surface];
+/** Where turf and dirt cross, the surface that is drawn there (Nopphorn); other venues show the race's own surface. */
+export const SURFACE_ON_TOP: Record<string, Surface> = {
+  chukyo: "Dirt", fukushima: "Dirt", kyoto: "Dirt", nakayama: "Dirt", tokyo: "Dirt", hanshin: "Turf",
+};
 
 const ALIASES: Record<string, string> = { oi: "ohi", tck: "ohi", tokyocitykeiba: "ohi" };
 /** The venue a race file names ("Tokyo", "Oi", "Kyoto Racecourse"), if the board has it. */
@@ -182,12 +186,19 @@ const closed = (line: Point[]): Point[] => {
   return f[0] === l[0] && f[1] === l[1] ? line : [...line, f];
 };
 
+/** The spot `s` official metres round a track's loop from the post (negative = before it). */
+export function loopSpot(track: Track, s: number) {
+  const loop = closed(track.line);
+  const at = lengths(loop);
+  return along(loop, at, (wrap(s, track.length) * at[at.length - 1]!) / track.length);
+}
+
 /** Where things are on a race of `distance` over `track`: its path, start, post and a mark every `every` metres. */
 export function raceLayout(track: Track, distance: number, every = 200) {
   const loop = closed(track.line);
   const at = lengths(loop);
   const scale = at[at.length - 1]! / track.length;
-  const onLoop = (s: number) => along(loop, at, wrap(s, track.length) * scale);
+  const onLoop = (s: number) => loopSpot(track, s);
 
   const { chute, run = 0 } = chuteFor(track, distance) ?? {};
   const cAt = chute ? lengths(chute.line) : [];

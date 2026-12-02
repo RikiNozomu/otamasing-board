@@ -51,7 +51,9 @@ STARTS = {
         "turf-inner": {"distances": [1200, 1400, 2000, 2200, 3000, 3200], "chutes": [
             {"kind": "keep", "distances": [1400]}, c(HOME, 2200), {"kind": "follow", "along": "turf-outer", "distances": [3200]}]},
         "turf-outer": {"distances": [1600, 1800, 2400, 2600], "chutes": [{"kind": "keep", "distances": [1800]}, c(HOME, 2600)]},
-        "dirt": {"distances": [1200, 1400, 1800, 2000], "chutes": [{"kind": "keep", "distances": [1400]}, c(HOME, 2000)]},
+        # 1400 m starts on turf at the far end of the back-straight chute, a row below (and further out than) the turf starts.
+        "dirt": {"distances": [1200, 1400, 1800, 2000], "chutes": [
+            {"kind": "line", "s": 319.0, "line": [[-521.9, 122.9], [-338.3, 145.4], [-273.6, 146.5]], "surface": T, "distances": [1400]}, c(HOME, 2000)]},
     },
     "chukyo": {
         # The map shows two "2,000m" starts; the one in the 4th-corner pocket is the 2200 m start.
@@ -66,7 +68,7 @@ STARTS = {
         "turf-inner": {"distances": [1200, 1400, 2000, 2200, 2400], "chutes": [c(BACK, 1200, 1400), {"kind": "follow", "along": "turf-outer", "distances": [2200, 2400]}]},
         # The straight course: 1000 m, and the 3200 m start at its far end.
         "turf-outer": {"distances": [1000, 1400, 1600, 1800, 2000, 3000, 3200], "chutes": [c(HOME, 1000, 3200), c(BACK, 1800, 2000)]},
-        "dirt": {"distances": [1000, 1200, 1700, 1800], "chutes": [c(BACK, 1200)]},
+        "dirt": {"distances": [1000, 1200, 1700, 1800], "chutes": [c(BACK, 1200, surface=T)]},
     },
     "kokura": {
         "turf": {"distances": [1000, 1200, 1700, 1800, 2000, 2600], "chutes": [c(BACK, 1200), c(HOME, 2000)]},
