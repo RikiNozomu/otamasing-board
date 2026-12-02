@@ -2,6 +2,7 @@ import {
   chuteFor,
   loopSpot,
   RACE_PRESETS,
+  markLabels,
   raceLayout,
   type Spot,
   SURFACE_ON_TOP,
@@ -207,10 +208,10 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
       {layout && (
         <>
           {layout.marks.map(({ remaining, spot }) => (
-            <g key={remaining}>
-              {bar(spot, 1 * K, `${6 * K} ${4 * K}`)}
-              {label(spot, String(remaining), 14 * K)}
-            </g>
+            <g key={remaining}>{bar(spot, 1 * K, `${6 * K} ${4 * K}`)}</g>
+          ))}
+          {markLabels(layout).map(({ text, spot }) => (
+            <g key={text}>{label(spot, text, 14 * K)}</g>
           ))}
           {bar(layout.post, 1.5 * K)}
           {label(layout.post, "เส้นชัย", 18 * K)}

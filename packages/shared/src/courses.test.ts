@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chuteFor, RACE_PRESETS, raceLayout, trackFor, trackWidth, venueById, venueByName, VENUES } from "./courses.js";
+import { chuteFor, LABEL_ROOM, markLabels, RACE_PRESETS, raceLayout, trackFor, trackWidth, venueById, venueByName, VENUES } from "./courses.js";
 
 const pathLength = (path: [number, number][][]) =>
   path.reduce((t, line) => t + line.slice(1).reduce((u, p, i) => u + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0), 0);
@@ -35,6 +35,25 @@ describe("courses", () => {
           expect(pathLength(path) / (d * scale), `${v.id} ${t.id} ${d}`).toBeCloseTo(1, 1);
           expect(marks.map((m) => m.remaining)).toEqual(Array.from({ length: Math.ceil(d / 200) - 1 }, (_, i) => (i + 1) * 200));
         }
+  });
+
+  it("never puts two distance labels on top of each other, even on races over more than a lap", () => {
+    const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    for (const v of VENUES)
+      for (const t of v.tracks)
+        for (const d of t.distances ?? []) {
+          const layout = raceLayout(t, d);
+          const labels = markLabels(layout);
+          for (const [i, l] of labels.entries()) {
+            expect(gap(l.spot, layout.start), `${v.id} ${t.id} ${d} ${l.text}`).toBeGreaterThanOrEqual(LABEL_ROOM.start);
+            expect(gap(l.spot, layout.post), `${v.id} ${t.id} ${d} ${l.text}`).toBeGreaterThanOrEqual(LABEL_ROOM.post);
+            for (const o of labels.slice(i + 1)) expect(gap(l.spot, o.spot), `${v.id} ${t.id} ${d} ${l.text}/${o.text}`).toBeGreaterThanOrEqual(LABEL_ROOM.mark);
+          }
+        }
+    // Kanazawa 2000 starts on the 800 m mark, and its 1400 m mark is the 200 m one a lap earlier.
+    const kanazawa = markLabels(raceLayout(venueById("kanazawa")!.tracks[0]!, 2000)).map((l) => l.text);
+    expect(kanazawa).not.toContain("800");
+    expect(kanazawa).toContain("200 · 1400");
   });
 
   it("starts Tokyo's mile up the back-straight chute", () => {

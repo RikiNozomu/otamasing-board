@@ -223,3 +223,22 @@ export function raceLayout(track: Track, distance: number, every = 200) {
   for (let r = every; r < distance; r += every) marks.push({ remaining: r, spot: spotAt(r) });
   return { path, start: spotAt(distance), post: onLoop(0), marks };
 }
+
+/** Metres round a start or post label, and across a distance mark's label, that another label would run into. */
+export const LABEL_ROOM = { start: 35, post: 20, mark: 14 };
+
+/**
+ * One label per spot for a race's distance marks. A race over more than a lap passes some spots twice (Kanazawa 2000 starts
+ * where the 800 m mark is): a mark that close to the start or the post leaves the label to it, and marks on one spot share theirs.
+ */
+export function markLabels({ start, post, marks }: ReturnType<typeof raceLayout>) {
+  const gap = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+  const out: { spot: Spot; text: string }[] = [];
+  for (const { remaining, spot } of marks) {
+    if (gap(spot, start) < LABEL_ROOM.start || gap(spot, post) < LABEL_ROOM.post) continue;
+    const same = out.find((o) => gap(o.spot, spot) < LABEL_ROOM.mark);
+    if (same) same.text += ` · ${remaining}`;
+    else out.push({ spot, text: String(remaining) });
+  }
+  return out;
+}
