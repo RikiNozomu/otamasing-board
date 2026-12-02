@@ -53,12 +53,12 @@ STARTS = {
         # and below it a long one that starts dirt 1400 on turf and runs straight on into the dirt. The dirt 2000 pocket at the
         # 4th corner is turf too.
         "turf-inner": {"distances": [1200, 1400, 2000, 2200, 3000, 3200], "chutes": [
-            {"kind": "line", "s": 372.7, "line": [[-383.1, 175.6], [-281.4, 174.5]], "drawn": True, "distances": [1400]}, c(HOME, 2200),
+            c(BACK, 1400), c(HOME, 2200),
             {"kind": "follow", "along": "turf-outer", "distances": [3200]}]},
         "turf-outer": {"distances": [1600, 1800, 2400, 2600], "chutes": [
-            {"kind": "line", "s": 385.0, "line": [[-383.1, 175.6], [-281.2, 174.5]], "drawn": True, "distances": [1800]}, c(HOME, 2600)]},
+            c(BACK, 1800), c(HOME, 2600)]},
         "dirt": {"distances": [1200, 1400, 1800, 2000], "chutes": [
-            {"kind": "line", "s": 319.0, "line": [[-468.0, 148.4], [-271.3, 153.7]], "surface": T, "distances": [1400]}, c(HOME, 2000, surface=T)]},
+            c(BACK, 1400, surface=T), c(HOME, 2000, surface=T)]},
     },
     "chukyo": {
         # The map shows two "2,000m" starts; the one in the 4th-corner pocket is the 2200 m start.
