@@ -53,6 +53,11 @@ test("the owner frames the board and shares a presentation link: no sign-in, no 
   await owner.page.mouse.move(x + 20, y + 10);
   await owner.page.mouse.move(x + 50, y + 30, { steps: 5 });
   await expect(viewer.locator(".tl-collaborator__cursor")).toHaveCount(1);
+  // In the coach's own cursor and laser colour, which follows a change live.
+  const me = (await (await owner.page.request.get("/api/me")).json()) as { id: string };
+  await owner.page.request.put(`/api/rooms/${roomId}/members/${me.id}/color`, { data: { color: "#11B3A3" } });
+  await owner.page.mouse.move(x + 40, y + 20, { steps: 3 });
+  await expect(viewer.locator(".tl-collaborator__cursor use")).toHaveAttribute("color", "#11B3A3");
   await expect(viewer.locator(".tl-collaborator__cursor")).toHaveCount(0, { timeout: 8000 });
   await owner.page.getByRole("button", { name: "ตั้งค่าห้อง" }).click();
 

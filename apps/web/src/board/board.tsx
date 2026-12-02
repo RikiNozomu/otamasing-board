@@ -1,7 +1,8 @@
 import type { Me } from "@board/shared/auth";
 import type { KickReason } from "@board/shared/board";
+import { defaultColor } from "@board/shared/rooms";
 import { useMemo, useState } from "react";
-import { atom, createUserId, Tldraw, type TLUserPreferences, UserRecordType } from "tldraw";
+import { atom, createUserId, type Editor, react, Tldraw, type TLUserPreferences, UserRecordType, unsafe__withoutCapture } from "tldraw";
 import "tldraw/tldraw.css";
 import { rotateByDrag } from "./course";
 import { guardScreen } from "./screen";
@@ -9,12 +10,10 @@ import { boardShapeUtils, stampNextColors } from "./shapes";
 import { type BoardStatus, syncBoard } from "./sync";
 import { boardComponents } from "./toolbar";
 
-/** Cursor colours, picked by user id so a person keeps theirs. No reds: red is the G1 badge's. */
-const CURSOR_COLORS = ["#FF802B", "#F0A30A", "#9D5BD2", "#7B66DC", "#4465E9", "#02B1CC", "#11B3A3", "#39B178", "#E34BA9"];
-export function cursorColor(userId: string) {
-  let h = 0;
-  for (const c of userId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return CURSOR_COLORS[h % CURSOR_COLORS.length]!;
+/** Our own laser in our colour, as everyone else sees it (tldraw draws its own laser red). */
+function paintLaser(editor: Editor, color: string) {
+  const t = unsafe__withoutCapture(() => editor.getCurrentTheme()); // don't re-run on the theme this changes
+  editor.updateTheme({ ...t, colors: { ...t.colors, light: { ...t.colors.light, laser: color }, dark: { ...t.colors.dark, laser: color } } });
 }
 
 /** Zoom far enough out to see a whole course, which is drawn large (8 px/m). */
@@ -30,18 +29,24 @@ type Props = {
   me: Me;
   onAccess: (canEdit: boolean) => void;
   onKicked: (reason: KickReason) => void;
+  /** A member's cursor and laser colour, when the server sets it. */
+  onColor?: (userId: string, color: string) => void;
 };
 
 /** The room's live tldraw board. */
-export function Board({ roomId, me, onAccess, onKicked }: Props) {
+export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
   const [status, setStatus] = useState<BoardStatus>("connecting");
   const [error, setError] = useState<string | null>(null);
 
-  const { user, users, $user } = useMemo(() => {
-    const color = cursorColor(me.id);
+  const { user, users, $user, setColor } = useMemo(() => {
+    const color = defaultColor(me.id);
     const $user = atom("board user", UserRecordType.create({ id: createUserId(me.id), name: me.displayName, color, imageUrl: me.avatarUrl ?? "" }));
     const prefs = atom<TLUserPreferences>("board user preferences", { id: me.id, name: me.displayName, color, locale: "th" });
-    return { $user, users: { currentUser: $user }, user: { userPreferences: prefs, setUserPreferences: (p: TLUserPreferences) => prefs.set(p) } };
+    const setColor = (c: string) => {
+      $user.update((u) => ({ ...u, color: c }));
+      prefs.update((p) => ({ ...p, color: c }));
+    };
+    return { $user, setColor, users: { currentUser: $user }, user: { userPreferences: prefs, setUserPreferences: (p: TLUserPreferences) => prefs.set(p) } };
   }, [me.id, me.displayName, me.avatarUrl]);
 
   if (error) return <p role="alert" className="p-6 text-on-navy">{error}</p>;
@@ -59,8 +64,13 @@ export function Board({ roomId, me, onAccess, onKicked }: Props) {
           const stopStamp = stampNextColors(editor);
           const stopRotate = rotateByDrag(editor);
           const stopGuard = guardScreen(editor);
-          const stopSync = syncBoard(editor, { roomId }, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError });
+          const stopLaser = react("laser colour", () => paintLaser(editor, $user.get().color));
+          const stopSync = syncBoard(editor, { roomId }, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError, onColor: (userId = me.id, c) => {
+              if (userId === me.id) setColor(c);
+              onColor?.(userId, c);
+            } });
           return () => {
+            stopLaser();
             stopGuard();
             stopStamp();
             stopRotate();

@@ -1,11 +1,11 @@
 import type { Person, RoomDetail } from "@board/shared/rooms";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useNavigate } from "react-router";
-import { Avatar, Button, FormError, Input, Switch } from "../components/ui";
+import { Avatar, Button, ColorPick, FormError, Input, Switch } from "../components/ui";
 import { api } from "../lib/api";
 import { lastRoom } from "../lib/last-room";
 
-/** The owner's panel: name, who may edit, invites, bans and deleting the room. */
+/** The owner's panel: name, who may edit, invites, members' colours, bans and deleting the room. */
 export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; onChange: (r: RoomDetail) => void; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -143,6 +143,7 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
           <ul className="divide-y divide-band-alt">
             {room.members.map((m) => (
               <PersonRow key={m.id} person={m}>
+                <ColorPick value={m.color} label={`สีเคอร์เซอร์และเลเซอร์ของ ${m.displayName}`} disabled={busy} onPick={(color) => void call(`/members/${m.id}/color`, "PUT", { color })} />
                 {m.id === room.owner.id ? (
                   <span className="text-xs text-ink-muted">เจ้าของห้อง</span>
                 ) : (

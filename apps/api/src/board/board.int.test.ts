@@ -5,6 +5,7 @@ import { io, type Socket } from "socket.io-client";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ClientEvents, JoinReply, ServerEvents, WatchReply } from "@board/shared/board";
+import { defaultColor } from "@board/shared/rooms";
 import { db, startApi, TEST_ENV, wipe } from "../../test/app.js";
 import { BoardStore } from "./board-store.js";
 
@@ -81,7 +82,7 @@ describe("live board", () => {
     const { owner, member, roomId } = await room();
     const a = connect(owner.cookie);
     const b = connect(member.cookie);
-    expect(await join(a, roomId)).toEqual({ ok: true, records: {}, canEdit: true, canFrame: true, peers: [] });
+    expect(await join(a, roomId)).toEqual({ ok: true, records: {}, canEdit: true, canFrame: true, color: defaultColor(owner.id), peers: [] });
     await join(b, roomId);
 
     const [toA, toB] = [next(a, "diff"), next(b, "diff")];
@@ -157,14 +158,33 @@ describe("live board", () => {
     const seen = next(b, "presence");
     a.emit("presence", { ...presence, userId: "user:someone-else" }); // ignored
     a.emit("presence", presence);
-    expect(await seen).toEqual({ from: a.id, record: { ...presence, userName: "owner" } });
+    const relayed = { ...presence, userName: "owner", color: defaultColor(owner.id) };
+    expect(await seen).toEqual({ from: a.id, record: relayed });
 
     const late = connect(member.cookie);
-    expect(await join(late, roomId)).toMatchObject({ peers: [{ from: a.id, record: { ...presence, userName: "owner" } }] });
+    expect(await join(late, roomId)).toMatchObject({ peers: [{ from: a.id, record: relayed }] });
     const left = next(b, "leave");
     const aId = a.id;
     a.disconnect();
     expect(await left).toEqual({ from: aId });
+  });
+
+  it("puts a member's colour on their presence, and the owner can change it live", async () => {
+    const { owner, member, roomId } = await room();
+    const a = connect(owner.cookie);
+    const b = connect(member.cookie);
+    await join(a, roomId);
+    expect(await join(b, roomId)).toMatchObject({ color: defaultColor(member.id) });
+    const presence = { id: "instance_presence:b", typeName: "instance_presence", userId: `user:${member.id}`, color: "#FF0000" };
+    const first = next(a, "presence");
+    b.emit("presence", presence);
+    expect((await first).record.color).toBe(defaultColor(member.id)); // not the colour the client claimed
+
+    const mine = next(b, "color");
+    const theirs = next(a, "presence");
+    await request(app.getHttpServer()).put(`/api/rooms/${roomId}/members/${member.id}/color`).set("Cookie", owner.cookie).send({ color: "#E34BA9" }).expect(200);
+    expect(await mine).toEqual({ userId: member.id, color: "#E34BA9" });
+    expect((await theirs).record.color).toBe("#E34BA9");
   });
 
   it("sends a banned member out, and everyone when the room is deleted", async () => {

@@ -28,7 +28,7 @@ import { RoomsService } from "../rooms/rooms.service.js";
 import { BoardStore } from "./board-store.js";
 
 /** A presentation viewer has no user: it only watches. */
-type SocketData = { user?: User; roomId?: string; canEdit?: boolean; canFrame?: boolean; presence?: BoardRecord };
+type SocketData = { user?: User; roomId?: string; canEdit?: boolean; canFrame?: boolean; color?: string; presence?: BoardRecord };
 type BoardSocket = Socket<ClientEvents, ServerEvents, Record<string, never>, SocketData>;
 type BoardServer = Server<ClientEvents, ServerEvents, Record<string, never>, SocketData>;
 
@@ -76,14 +76,14 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
   async join(@ConnectedSocket() socket: BoardSocket, @MessageBody() roomId: unknown): Promise<JoinReply> {
     if (typeof roomId !== "string" || !socket.data.user) return { ok: false, error: "bad room" };
     if (socket.data.roomId) return { ok: false, error: "already joined" };
-    let canEdit: boolean, canFrame: boolean;
+    let canEdit: boolean, canFrame: boolean, color: string;
     try {
-      ({ canEdit, canFrame } = await this.rooms.access(roomId, socket.data.user));
+      ({ canEdit, canFrame, color } = await this.rooms.access(roomId, socket.data.user));
     } catch {
       return { ok: false, error: "ไม่พบห้องนี้ หรือคุณไม่ได้อยู่ในห้องนี้" };
     }
-    Object.assign(socket.data, { roomId, canEdit, canFrame });
-    return { ok: true, canEdit, canFrame, ...(await this.enter(socket, roomId)) };
+    Object.assign(socket.data, { roomId, canEdit, canFrame, color });
+    return { ok: true, canEdit, canFrame, color, ...(await this.enter(socket, roomId)) };
   }
 
   /** Watch a room by its presentation link: the board and everyone's cursors, read-only, without signing in. */
@@ -133,7 +133,8 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
     const { roomId, user } = socket.data;
     const parsed = presenceRecord.safeParse(body);
     if (!roomId || !user || !parsed.success || parsed.data.userId !== boardUserId(user.id)) return;
-    const record = { ...parsed.data, userName: user.displayName } as BoardRecord;
+    // The name and colour are the server's, so no one shows up as someone else or in a colour they weren't given.
+    const record = { ...parsed.data, userName: user.displayName, color: socket.data.color } as BoardRecord;
     socket.data.presence = record;
     socket.to(roomId).volatile.emit("presence", { from: socket.id, record });
   }
@@ -155,6 +156,19 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
       Object.assign(socket.data, { canEdit: access.canEdit, canFrame: access.canFrame });
       socket.emit("access", { canEdit: access.canEdit, canFrame: access.canFrame });
     }
+  }
+
+  /** A member's colour changed: their cursor and laser take it now, and everyone in the room is told. */
+  async setColor(roomId: string, userId: string, color: string) {
+    for (const socket of await this.io.in(roomId).fetchSockets()) {
+      if (socket.data.user?.id !== userId) continue;
+      socket.data.color = color;
+      if (socket.data.presence) {
+        socket.data.presence = { ...socket.data.presence, color };
+        this.io.to(roomId).except(socket.id).emit("presence", { from: socket.id, record: socket.data.presence });
+      }
+    }
+    this.io.to(roomId).emit("color", { userId, color });
   }
 
   /** Presentation viewers of a room. */

@@ -36,7 +36,8 @@ export const boardUserId = (userId: string) => `user:${userId}`;
 export const SCREEN_ID = "shape:screen";
 
 type Peers = { from: string; record: BoardRecord }[];
-export type JoinReply = { ok: true; records: BoardRecords; canEdit: boolean; canFrame: boolean; peers: Peers } | { ok: false; error: string };
+/** `color`: this member's cursor and laser colour in the room. */
+export type JoinReply = { ok: true; records: BoardRecords; canEdit: boolean; canFrame: boolean; color: string; peers: Peers } | { ok: false; error: string };
 /** What the presentation view gets for a presentation link. */
 export type WatchReply = { ok: true; records: BoardRecords; peers: Peers; name: string; cursorFadeSec: number } | { ok: false; error: string };
 
@@ -52,6 +53,8 @@ export type ServerEvents = {
   leave: (m: { from: string }) => void;
   /** The owner switched view-only, or who may move the presentation frame. */
   access: (m: { canEdit: boolean; canFrame: boolean }) => void;
+  /** A member's cursor and laser colour changed (by them or the owner). */
+  color: (m: { userId: string; color: string }) => void;
   /** The owner changed the presentation's settings (to presentation viewers). */
   present: (m: { cursorFadeSec: number }) => void;
   /** Banned, the room was deleted, or (to presentation viewers) the presentation was turned off or its link replaced. */

@@ -59,6 +59,22 @@ describe("rooms", () => {
     }
   });
 
+  it("members pick their own cursor colour, the owner picks anyone's", async () => {
+    const owner = await signedUp(app, "owner");
+    const guest = await signedUp(app, "guest");
+    const room = await roomOf(owner);
+    await owner.post(`/api/rooms/${room.id}/members`).send({ username: "guest" }).expect(201);
+    const [ownerId, guestId] = [(await owner.get("/api/me")).body.id, (await guest.get("/api/me")).body.id];
+    const colorOf = (r: { members: { id: string; color: string }[] }, id: string) => r.members.find((m) => m.id === id)?.color;
+
+    expect(colorOf((await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#39B178" }).expect(200)).body, guestId)).toBe("#39B178");
+    await guest.put(`/api/rooms/${room.id}/members/${ownerId}/color`).send({ color: "#39B178" }).expect(403);
+    await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "red" }).expect(400); // only #RRGGBB
+    expect(colorOf((await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#12ab34" }).expect(200)).body, guestId)).toBe("#12AB34"); // any RGB
+    expect(colorOf((await owner.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#E34BA9" }).expect(200)).body, guestId)).toBe("#E34BA9");
+    await owner.put(`/api/rooms/${room.id}/members/nobody/color`).send({ color: "#E34BA9" }).expect(404);
+  });
+
   it("the view-only toggle stops members, not the owner, from editing", async () => {
     const owner = await signedUp(app, "owner");
     const guest = await signedUp(app, "guest");

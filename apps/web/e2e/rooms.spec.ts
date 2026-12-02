@@ -45,6 +45,16 @@ test("the owner invites by username and by link, sets view-only, and bans", asyn
   await expect(guest.page.getByText("ดูอย่างเดียว")).toBeVisible();
   await expect(guest.page.getByRole("button", { name: "ตั้งค่าห้อง" })).toHaveCount(0);
 
+  // The owner picks the guest's cursor colour; the guest's own picker follows live.
+  const guestRow = panel.getByRole("listitem").filter({ hasText: `@${guest.username}` });
+  await guestRow.locator("summary").click();
+  await guestRow.getByRole("radio", { name: "เขียว", exact: true }).click();
+  await guest.page.getByLabel("สีเคอร์เซอร์และเลเซอร์ของฉัน").first().click();
+  await expect(guest.page.getByRole("radio", { name: "เขียว", exact: true })).toHaveAttribute("aria-checked", "true");
+  // Any RGB colour too, and the owner's panel follows.
+  await guest.page.getByLabel("สีเคอร์เซอร์และเลเซอร์ของฉัน: เลือกสีเอง").fill("#123abc");
+  await expect(guestRow.locator("summary span").first()).toHaveCSS("background-color", "rgb(18, 58, 188)");
+
   await panel.getByRole("listitem").filter({ hasText: `@${guest.username}` }).getByRole("button", { name: "แบน" }).click();
   await expect(panel.getByRole("heading", { name: "ถูกแบน (1)" })).toBeVisible();
   await guest.page.reload();

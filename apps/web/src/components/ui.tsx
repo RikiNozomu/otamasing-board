@@ -1,3 +1,4 @@
+import { CURSOR_COLORS } from "@board/shared/rooms";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 /** Primary = the brand-yellow button; plain = an outlined one. Square corners, Display font. */
@@ -81,5 +82,55 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
         <span className={`absolute top-0.5 h-[18px] w-[18px] bg-navy transition-[left] ${checked ? "left-[22px]" : "left-0.5"}`} />
       </span>
     </button>
+  );
+}
+
+const COLOR_TH: Record<(typeof CURSOR_COLORS)[number], string> = {
+  "#FF802B": "ส้ม", "#F0A30A": "เหลืองอำพัน", "#9D5BD2": "ม่วง", "#7B66DC": "ม่วงคราม", "#4465E9": "น้ำเงิน",
+  "#02B1CC": "ฟ้า", "#11B3A3": "เขียวอมฟ้า", "#39B178": "เขียว", "#E34BA9": "ชมพู",
+};
+
+/** A cursor-and-laser colour: its swatch opens the palette, one radio button per colour, and any RGB colour after them. */
+export function ColorPick({ value, label, text, disabled, onPick }: { value: string; label: string; text?: string; disabled?: boolean; onPick: (color: string) => void }) {
+  return (
+    <details className="relative">
+      <summary aria-label={label} className="flex h-8 cursor-pointer list-none items-center gap-2 border border-band-alt bg-background px-1.5 text-sm [&::-webkit-details-marker]:hidden">
+        <span className="size-5" style={{ background: value }} />
+        {text}
+      </summary>
+      <div role="radiogroup" aria-label={label} className="absolute right-0 top-9 z-30 grid w-max grid-cols-3 gap-1.5 border border-band-alt bg-background p-2 shadow-lg">
+        {CURSOR_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={c === value}
+            aria-label={COLOR_TH[c]}
+            title={COLOR_TH[c]}
+            disabled={disabled}
+            onClick={(e) => {
+              e.currentTarget.closest("details")?.removeAttribute("open");
+              if (c !== value) onPick(c);
+            }}
+            className={`size-7 cursor-pointer disabled:opacity-50 ${c === value ? "outline-2 outline-offset-2 outline-navy" : ""}`}
+            style={{ background: c }}
+          />
+        ))}
+        <label title="เลือกสีเอง" className={`relative size-7 cursor-pointer bg-[conic-gradient(#FFED0D,#2E9E5B,#2FA4E7,#7B3FBF,#E35DA8,#F28C28,#FFED0D)] ${value in COLOR_TH ? "" : "outline-2 outline-offset-2 outline-navy"}`}>
+          <span className="sr-only">{label}: เลือกสีเอง</span>
+          <input
+            key={value}
+            type="color"
+            disabled={disabled}
+            defaultValue={value}
+            // the native change event fires once the picker closes, not on every drag step (each pick is a request)
+            ref={(el) => {
+              if (el) el.onchange = () => el.value.toUpperCase() !== value && onPick(el.value.toUpperCase());
+            }}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </label>
+      </div>
+    </details>
   );
 }

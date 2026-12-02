@@ -10,7 +10,19 @@ export const updateRoomBody = z
   .partial();
 export const inviteBody = z.object({ username });
 
+/** Cursor and laser colours a member can pick. No reds: red is the G1 badge's. */
+export const CURSOR_COLORS = ["#FF802B", "#F0A30A", "#9D5BD2", "#7B66DC", "#4465E9", "#02B1CC", "#11B3A3", "#39B178", "#E34BA9"] as const;
+/** A member's colour until they (or the owner) pick one: from their user id, so it stays put. */
+export function defaultColor(userId: string) {
+  let h = 0;
+  for (const c of userId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return CURSOR_COLORS[h % CURSOR_COLORS.length]!;
+}
+export const colorBody = z.object({ color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "สีต้องเป็นรหัสแบบ #RRGGBB").transform((c) => c.toUpperCase()) });
+
 export type Person = { id: string; username: string; displayName: string; avatarUrl: string | null };
+/** A member and their cursor and laser colour in the room. */
+export type Member = Person & { color: string };
 
 /** A row of the room list. */
 export type RoomSummary = {
@@ -27,7 +39,7 @@ export type RoomDetail = RoomSummary & {
   membersCanEdit: boolean;
   /** Can this user change the board right now. */
   canEdit: boolean;
-  members: Person[];
+  members: Member[];
   banned: Person[] | null;
   inviteToken: string | null;
   /** The presentation link's secret (owner only); null when presentation is off. */
