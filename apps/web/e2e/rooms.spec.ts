@@ -51,6 +51,9 @@ test("the owner invites by username and by link, sets view-only, and bans", asyn
   await guestRow.getByRole("radio", { name: "เขียว", exact: true }).click();
   await guest.page.getByLabel("สีเคอร์เซอร์และเลเซอร์ของฉัน").first().click();
   await expect(guest.page.getByRole("radio", { name: "เขียว", exact: true })).toHaveAttribute("aria-checked", "true");
+  // Any RGB colour too, and the owner's panel follows.
+  await guest.page.getByLabel("สีเคอร์เซอร์และเลเซอร์ของฉัน: เลือกสีเอง").fill("#123abc");
+  await expect(guestRow.locator("summary span").first()).toHaveCSS("background-color", "rgb(18, 58, 188)");
 
   await panel.getByRole("listitem").filter({ hasText: `@${guest.username}` }).getByRole("button", { name: "แบน" }).click();
   await expect(panel.getByRole("heading", { name: "ถูกแบน (1)" })).toBeVisible();

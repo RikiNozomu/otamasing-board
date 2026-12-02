@@ -90,7 +90,7 @@ const COLOR_TH: Record<(typeof CURSOR_COLORS)[number], string> = {
   "#02B1CC": "ฟ้า", "#11B3A3": "เขียวอมฟ้า", "#39B178": "เขียว", "#E34BA9": "ชมพู",
 };
 
-/** A cursor-and-laser colour: its swatch opens the palette, one radio button per colour. */
+/** A cursor-and-laser colour: its swatch opens the palette, one radio button per colour, and any RGB colour after them. */
 export function ColorPick({ value, label, text, disabled, onPick }: { value: string; label: string; text?: string; disabled?: boolean; onPick: (color: string) => void }) {
   return (
     <details className="relative">
@@ -116,6 +116,20 @@ export function ColorPick({ value, label, text, disabled, onPick }: { value: str
             style={{ background: c }}
           />
         ))}
+        <label title="เลือกสีเอง" className={`relative size-7 cursor-pointer bg-[conic-gradient(#FFED0D,#2E9E5B,#2FA4E7,#7B3FBF,#E35DA8,#F28C28,#FFED0D)] ${value in COLOR_TH ? "" : "outline-2 outline-offset-2 outline-navy"}`}>
+          <span className="sr-only">{label}: เลือกสีเอง</span>
+          <input
+            key={value}
+            type="color"
+            disabled={disabled}
+            defaultValue={value}
+            // the native change event fires once the picker closes, not on every drag step (each pick is a request)
+            ref={(el) => {
+              if (el) el.onchange = () => el.value.toUpperCase() !== value && onPick(el.value.toUpperCase());
+            }}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </label>
       </div>
     </details>
   );

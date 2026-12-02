@@ -69,7 +69,8 @@ describe("rooms", () => {
 
     expect(colorOf((await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#39B178" }).expect(200)).body, guestId)).toBe("#39B178");
     await guest.put(`/api/rooms/${room.id}/members/${ownerId}/color`).send({ color: "#39B178" }).expect(403);
-    await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#FF0000" }).expect(400); // not in the palette (no red)
+    await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "red" }).expect(400); // only #RRGGBB
+    expect(colorOf((await guest.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#12ab34" }).expect(200)).body, guestId)).toBe("#12AB34"); // any RGB
     expect(colorOf((await owner.put(`/api/rooms/${room.id}/members/${guestId}/color`).send({ color: "#E34BA9" }).expect(200)).body, guestId)).toBe("#E34BA9");
     await owner.put(`/api/rooms/${room.id}/members/nobody/color`).send({ color: "#E34BA9" }).expect(404);
   });

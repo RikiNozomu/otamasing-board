@@ -18,7 +18,7 @@ export function defaultColor(userId: string) {
   for (const c of userId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return CURSOR_COLORS[h % CURSOR_COLORS.length]!;
 }
-export const colorBody = z.object({ color: z.enum(CURSOR_COLORS, "เลือกสีจากชุดสีที่มีให้") });
+export const colorBody = z.object({ color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "สีต้องเป็นรหัสแบบ #RRGGBB").transform((c) => c.toUpperCase()) });
 
 export type Person = { id: string; username: string; displayName: string; avatarUrl: string | null };
 /** A member and their cursor and laser colour in the room. */
