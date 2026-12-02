@@ -3,6 +3,7 @@ import {
   DefaultFillStyle,
   DefaultPageMenu,
   DefaultSizeStyle,
+  type Editor,
   PORTRAIT_BREAKPOINT,
   type TLComponents,
   type TLShape,
@@ -26,6 +27,7 @@ export const SWATCHES = ["#000000", "#FFFFFF", "#0A056B", "#2F6FE0", "#2FA4E7", 
 
 const EDIT_TOOLS = ["select", "hand", "draw", "eraser", "laser", "text", "rectangle", "ellipse", "triangle", "arrow", "line"];
 const VIEW_TOOLS = ["select", "hand", "laser"];
+const IDLE_TOOLS = ["select", "hand", "laser", "eraser"];
 const SIZES = [
   ["s", "บาง"],
   ["m", "กลาง"],
@@ -55,18 +57,21 @@ function ToolButton({ id }: { id: string }) {
 }
 
 /**
- * The tool bar along the bottom. View-only members keep the pointer, hand and laser. On phones the style
- * panel opens from here, since tldraw only shows it on wider screens.
+ * The tool bar along the bottom. View-only members keep the pointer, hand and laser. The style panel sits
+ * just above it; on phones it opens from a button in the bar.
  */
 function BoardToolbar() {
   const readonly = useReadonly();
   const narrow = useBreakpoint() < PORTRAIT_BREAKPOINT.TABLET_SM;
   const [styles, setStyles] = useState(false);
+  const editor = useEditor();
+  // On wider screens the panel shows while there is something to style (a selection or a drawing tool) or to unlock.
+  const styling = useValue("styling", () => editor.getSelectedShapeIds().length > 0 || !IDLE_TOOLS.includes(editor.getCurrentToolId()) || lockedShapeIds(editor).length > 0, [editor]);
   return (
     <div className="pointer-events-auto relative">
-      {narrow && styles && !readonly && (
-        <div className="absolute right-0 bottom-full">
-          <BoardStylePanel />
+      {(narrow ? styles : styling) && !readonly && (
+        <div className={`absolute bottom-full ${narrow ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
+          <BoardStylePanel row={!narrow} />
         </div>
       )}
       <nav aria-label="เครื่องมือ" className="m-2 flex flex-wrap justify-center border border-band-alt bg-background shadow-md">
@@ -114,6 +119,9 @@ function shared(shapes: TLShape[], key: keyof ShapeColors) {
   return values.size === 1 ? [...values][0] : undefined;
 }
 
+// A navy frame round the picked swatch. `!`: tldraw's stylesheet sets `outline: none` on everything inside its container.
+const PICKED = "outline-2! outline-offset-1! outline-navy!";
+
 function Swatches({ label, value, allowNone, onPick }: { label: string; value: string | undefined; allowNone?: boolean; onPick: (hex: string | null) => void }) {
   return (
     <fieldset className="grid gap-1">
@@ -126,7 +134,7 @@ function Swatches({ label, value, allowNone, onPick }: { label: string; value: s
             aria-label={`${label}: ไม่มีสี`}
             aria-pressed={value === ""}
             onClick={() => onPick(null)}
-            className="size-6 cursor-pointer border border-band-alt bg-[linear-gradient(135deg,transparent_45%,#8A8FA8_45%,#8A8FA8_55%,transparent_55%)] aria-pressed:outline-2 aria-pressed:outline-royal"
+            className="size-6 cursor-pointer border border-band-alt bg-[linear-gradient(135deg,transparent_45%,#8A8FA8_45%,#8A8FA8_55%,transparent_55%)] aria-pressed:outline-2! aria-pressed:outline-offset-1! aria-pressed:outline-navy!"
           />
         )}
         {SWATCHES.map((hex) => (
@@ -137,11 +145,11 @@ function Swatches({ label, value, allowNone, onPick }: { label: string; value: s
             aria-label={`${label} ${hex}`}
             aria-pressed={value?.toUpperCase() === hex}
             onClick={() => onPick(hex)}
-            className="size-6 cursor-pointer border border-band-alt aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-royal"
+            className="size-6 cursor-pointer border border-band-alt aria-pressed:outline-2! aria-pressed:outline-offset-1! aria-pressed:outline-navy!"
             style={{ background: hex }}
           />
         ))}
-        <label title="เลือกสีเอง" className="relative size-6 cursor-pointer border border-band-alt bg-[conic-gradient(#FFED0D,#2E9E5B,#2FA4E7,#7B3FBF,#E35DA8,#F28C28,#FFED0D)]">
+        <label title="เลือกสีเอง" className={`relative size-6 cursor-pointer border border-band-alt bg-[conic-gradient(#FFED0D,#2E9E5B,#2FA4E7,#7B3FBF,#E35DA8,#F28C28,#FFED0D)] ${isHex(value) && !SWATCHES.includes(value.toUpperCase()) ? PICKED : ""}`}>
           <span className="sr-only">{label}: เลือกสีเอง</span>
           <input
             type="color"
@@ -163,7 +171,12 @@ function Section({ children }: { children: ReactNode }) {
  * Colours, width, opacity and the arrange actions, top right. Applies to the selection, or to the next shapes
  * when nothing is selected.
  */
-function BoardStylePanel() {
+/** Locked shapes the panel can unlock. The course stays locked: it is changed from the course bar. The presentation frame has its own menu. */
+function lockedShapeIds(editor: Editor) {
+  return editor.getCurrentPageShapes().filter((s) => s.isLocked && s.type !== "course" && s.type !== "screen").map((s) => s.id);
+}
+
+function BoardStylePanel({ row }: { row?: boolean }) {
   const editor = useEditor();
   const readonly = useReadonly();
   const styles = useRelevantStyles();
@@ -171,12 +184,11 @@ function BoardStylePanel() {
   const next = useValue("next colours", () => nextColors.get(), []);
   const opacity = useValue("opacity", () => editor.getSharedOpacity(), [editor]);
   // Locking deselects a shape and a locked shape can't be clicked, so unlocking happens with nothing selected.
-  // The course stays locked: it is changed from the course bar. The presentation frame has its own menu.
-  const lockedIds = useValue("locked shapes", () => editor.getCurrentPageShapes().filter((s) => s.isLocked && s.type !== "course" && s.type !== "screen").map((s) => s.id), [editor]);
+  const lockedIds = useValue("locked shapes", () => lockedShapeIds(editor), [editor]);
   if (readonly || !styles) return null;
 
   const has = selected.length > 0;
-  const stroke = has ? shared(selected, "stroke") : (next.stroke ?? "");
+  const stroke = has ? shared(selected, "stroke") : (next.stroke ?? ""); // "" = tldraw's own black
   const fillStyle = styles.get(DefaultFillStyle);
   const fill = fillStyle?.type === "shared" && fillStyle.value === "none" ? "" : has ? shared(selected, "fill") : (next.fill ?? "");
   const size = styles.get(DefaultSizeStyle);
@@ -211,9 +223,9 @@ function BoardStylePanel() {
   );
 
   return (
-    <aside aria-label="สีและรูปแบบ" className="pointer-events-auto m-2 w-64 border border-band-alt bg-background shadow-md">
+    <aside aria-label="สีและรูปแบบ" className={`pointer-events-auto m-2 border border-band-alt bg-background shadow-md ${row ? "flex w-max items-stretch [&>div]:w-64 [&>div]:content-start [&>div]:border-r [&>div]:border-b-0 [&>div:last-child]:border-r-0" : "w-64"}`}>
       <Section>
-        <Swatches label="สีเส้น" value={stroke} onPick={(hex) => hex && setColors({ stroke: hex })} />
+        <Swatches label="สีเส้น" value={stroke === "" ? "#000000" : stroke} onPick={(hex) => hex && setColors({ stroke: hex })} />
         {fillStyle && <Swatches label="สีพื้น" value={fill} allowNone onPick={setFill} />}
       </Section>
       <Section>
@@ -287,7 +299,7 @@ function BoardStylePanel() {
 export const boardComponents: TLComponents = {
   Toolbar: BoardToolbar,
   MenuPanel: BoardMenu,
-  StylePanel: BoardStylePanel,
+  StylePanel: null, // the style panel sits above the tool bar
   TopPanel: CourseBar,
   MainMenu: null,
   HelpMenu: null,
