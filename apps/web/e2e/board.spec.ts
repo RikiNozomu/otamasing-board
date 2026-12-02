@@ -86,6 +86,8 @@ test("the style panel colours, locks and orders shapes, and others see the colou
   await panel.getByRole("button", { name: "สีเส้น #2F6FE0" }).click();
   await panel.getByRole("button", { name: "สีพื้น #FFED0D" }).click();
   await expect(panel.getByRole("button", { name: "สีพื้น #FFED0D" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "สีเส้น #2F6FE0" })).toHaveCSS("outline-style", "solid"); // the picked one is framed
+  await expect(panel.getByRole("button", { name: "สีเส้น #000000" })).toHaveCSS("outline-style", "none");
   for (const page of [owner.page, guest.page]) {
     await expect(page.locator('.tl-shape [stroke="#2F6FE0"]').first()).toBeAttached();
     await expect(page.locator('.tl-shape [fill="#FFED0D"]').first()).toBeAttached();
