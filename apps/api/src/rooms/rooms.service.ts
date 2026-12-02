@@ -1,9 +1,10 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Room, User } from "@board/db/client";
+import { defaultColor } from "@board/shared/rooms";
 import { PrismaService } from "../prisma/prisma.service.js";
 
-/** `canFrame`: may move, resize or remove the presentation frame. */
-export type RoomAccess = { room: Room; isOwner: boolean; canEdit: boolean; canFrame: boolean };
+/** `canFrame`: may move, resize or remove the presentation frame. `color`: this user's cursor and laser colour here. */
+export type RoomAccess = { room: Room; isOwner: boolean; canEdit: boolean; canFrame: boolean; color: string };
 
 @Injectable()
 export class RoomsService {
@@ -22,7 +23,7 @@ export class RoomsService {
     if (!room || !member || member.banned) throw new NotFoundException("ไม่พบห้องนี้ หรือคุณไม่ได้อยู่ในห้องนี้");
     const isOwner = room.ownerId === user.id;
     const canEdit = isOwner || room.membersCanEdit;
-    return { room, isOwner, canEdit, canFrame: isOwner || (canEdit && room.frameEveryone) };
+    return { room, isOwner, canEdit, canFrame: isOwner || (canEdit && room.frameEveryone), color: member.color ?? defaultColor(user.id) };
   }
 
   /** Like access(), but only for the owner. */

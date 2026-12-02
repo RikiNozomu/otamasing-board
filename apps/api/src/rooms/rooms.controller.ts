@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Put } from "@nestjs/common";
 import type { User } from "@board/db/client";
-import { createRoomBody, inviteBody, type RoomDetail, type RoomSummary, updateRoomBody } from "@board/shared/rooms";
+import { colorBody, createRoomBody, defaultColor, inviteBody, type RoomDetail, type RoomSummary, updateRoomBody } from "@board/shared/rooms";
 import { CurrentUser } from "../auth/access.js";
 import { toPerson } from "../auth/person.js";
 import { parseBody } from "../common/zod.js";
@@ -86,6 +86,18 @@ export class RoomsController {
     return this.detail(id, user);
   }
 
+  /** A member's cursor and laser colour: everyone picks their own, the owner anyone's. */
+  @Put(":id/members/:userId/color")
+  async color(@CurrentUser() user: User, @Param("id") id: string, @Param("userId") userId: string, @Body() body: unknown): Promise<RoomDetail> {
+    const { isOwner } = await this.rooms.access(id, user);
+    if (userId !== user.id && !isOwner) throw new ForbiddenException("เปลี่ยนสีได้เฉพาะของตัวเอง");
+    const { color } = parseBody(colorBody, body);
+    const { count } = await this.prisma.db.roomMember.updateMany({ where: { roomId: id, userId, banned: false }, data: { color } });
+    if (!count) throw new NotFoundException("ไม่พบสมาชิกนี้");
+    await this.board.setColor(id, userId, color);
+    return this.detail(id, user);
+  }
+
   /** Ban a member: they leave the room and can't come back by link or invite until unbanned. */
   @Post(":id/bans/:userId")
   async ban(@CurrentUser() user: User, @Param("id") id: string, @Param("userId") userId: string): Promise<RoomDetail> {
@@ -154,7 +166,7 @@ export class RoomsController {
       where: { id },
       include: { owner: PERSON, members: { include: { user: PERSON }, orderBy: { joinedAt: "asc" } } },
     });
-    const members = room.members.filter((m) => !m.banned).map((m) => toPerson(m.user));
+    const members = room.members.filter((m) => !m.banned).map((m) => ({ ...toPerson(m.user), color: m.color ?? defaultColor(m.userId) }));
     return {
       id: room.id,
       name: room.name,

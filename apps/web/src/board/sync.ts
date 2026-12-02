@@ -11,6 +11,8 @@ type Callbacks = {
   onAccess?: (canEdit: boolean) => void;
   onKicked: (reason: KickReason) => void;
   onError: (message: string) => void;
+  /** A member's cursor and laser colour in the room: ours (no user id) on joining, and anyone's whenever it changes. */
+  onColor?: (userId: string | undefined, color: string) => void;
   /** Presentation view: the room's name and how long an idle cursor stays. */
   onPresent?: (m: { name?: string; cursorFadeSec: number }) => void;
 };
@@ -93,6 +95,7 @@ export function syncBoard(editor: Editor, target: BoardTarget, $user: Signal<TLU
       canEdit = reply.canEdit;
       $canFrame.set(reply.canFrame);
       cb.onAccess?.(canEdit);
+      cb.onColor?.(undefined, reply.color);
       enter(reply.records, reply.peers);
     });
   });
@@ -131,6 +134,7 @@ export function syncBoard(editor: Editor, target: BoardTarget, $user: Signal<TLU
     cb.onAccess?.(canEdit);
   });
   socket.on("present", (m) => cb.onPresent?.(m));
+  socket.on("color", (m) => cb.onColor?.(m.userId, m.color));
   socket.on("kicked", (m) => cb.onKicked(m.reason));
   socket.on("presence", (m) => putPeer(m.from, m.record));
   socket.on("leave", (m) => {

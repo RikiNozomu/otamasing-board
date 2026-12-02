@@ -37,6 +37,12 @@ test("people in a room see each other's drawing and cursor live, and the board s
   await guest.page.mouse.move(box.x + 140, box.y + 160, { steps: 5 });
   await expect(owner.page.locator(".tl-collaborator__cursor")).toHaveCount(1);
 
+  // The guest picks their own cursor colour; the owner sees it.
+  await guest.page.getByLabel("สีเคอร์เซอร์และเลเซอร์ของฉัน").first().click();
+  await guest.page.getByRole("radio", { name: "ชมพู" }).click();
+  await guest.page.mouse.move(box.x + 180, box.y + 200, { steps: 5 });
+  await expect(owner.page.locator(".tl-collaborator__cursor use")).toHaveAttribute("color", "#E34BA9");
+
   await guest.page.reload();
   await boardReady(guest.page);
   await expect(guest.page.locator(".tl-shape")).toHaveCount(1);

@@ -83,6 +83,8 @@ model RoomMember {
   room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   banned   Boolean  @default(false)
+  /// Cursor and laser colour in this room (one of CURSOR_COLORS); null = picked from the user id.
+  color    String?
   joinedAt DateTime @default(now())
 
   @@id([roomId, userId])
