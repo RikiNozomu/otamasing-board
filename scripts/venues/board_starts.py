@@ -11,7 +11,8 @@ starts in when the map puts its start off the loop. Chute kinds:
   home: straight on backwards from where the home straight starts (a 4th-corner pocket)
   at:   straight on backwards from the loop at official metre `s` (a pocket elsewhere, e.g. the 1st corner)
   follow: up another track of the venue to where it runs into this one (Arima Kinen: the outer course, then the inner)
-  line: a hand-drawn centre line (`line`, from the far end) joining the loop at `s`
+  line: a hand-drawn centre line (`line`, from the far end) joining the loop at `s`; `drawn` keeps the drawn length
+        (else the chute is as long as its longest race needs, which starts at the far end)
 Out-to-in jump-style distances (Niigata 2850/3250 m, Nakayama 3200 m out→in) are left out.
 """
 import json, math, os, sys
@@ -48,10 +49,16 @@ STARTS = {
         "dirt": {"distances": [1200, 1400, 1800, 1900], "chutes": [c(BACK, 1400, surface=T)]},
     },
     "hanshin": {
+        # Back-straight chutes as Nopphorn marked them on an aerial photo: a short turf pocket for turf 1400 inner / 1800 outer,
+        # and below it a long one that starts dirt 1400 on turf and runs straight on into the dirt. The dirt 2000 pocket at the
+        # 4th corner is turf too.
         "turf-inner": {"distances": [1200, 1400, 2000, 2200, 3000, 3200], "chutes": [
-            {"kind": "keep", "distances": [1400]}, c(HOME, 2200), {"kind": "follow", "along": "turf-outer", "distances": [3200]}]},
-        "turf-outer": {"distances": [1600, 1800, 2400, 2600], "chutes": [{"kind": "keep", "distances": [1800]}, c(HOME, 2600)]},
-        "dirt": {"distances": [1200, 1400, 1800, 2000], "chutes": [{"kind": "keep", "distances": [1400]}, c(HOME, 2000)]},
+            c(BACK, 1400), c(HOME, 2200),
+            {"kind": "follow", "along": "turf-outer", "distances": [3200]}]},
+        "turf-outer": {"distances": [1600, 1800, 2400, 2600], "chutes": [
+            c(BACK, 1800), c(HOME, 2600)]},
+        "dirt": {"distances": [1200, 1400, 1800, 2000], "chutes": [
+            c(BACK, 1400, surface=T), c(HOME, 2000, surface=T)]},
     },
     "chukyo": {
         # The map shows two "2,000m" starts; the one in the 4th-corner pocket is the 2200 m start.
@@ -66,7 +73,7 @@ STARTS = {
         "turf-inner": {"distances": [1200, 1400, 2000, 2200, 2400], "chutes": [c(BACK, 1200, 1400), {"kind": "follow", "along": "turf-outer", "distances": [2200, 2400]}]},
         # The straight course: 1000 m, and the 3200 m start at its far end.
         "turf-outer": {"distances": [1000, 1400, 1600, 1800, 2000, 3000, 3200], "chutes": [c(HOME, 1000, 3200), c(BACK, 1800, 2000)]},
-        "dirt": {"distances": [1000, 1200, 1700, 1800], "chutes": [c(BACK, 1200)]},
+        "dirt": {"distances": [1000, 1200, 1700, 1800], "chutes": [c(BACK, 1200, surface=T)]},
     },
     "kokura": {
         "turf": {"distances": [1000, 1200, 1700, 1800, 2000, 2600], "chutes": [c(BACK, 1200), c(HOME, 2000)]},
@@ -287,7 +294,10 @@ def build(venue):
             elif kind == "like":
                 chutes.append({"like": ch["along"], **extra})  # filled in below, once the other track has its chutes
             elif kind == "line":
-                chutes.append({"join": ch["s"], "length": round(max(run_for(L, ch["s"], d) for d in ch["distances"]), 1), "line": ch["line"], **extra})
+                run = max(run_for(L, ch["s"], d) for d in ch["distances"])
+                if ch.get("drawn"):  # metres up the chute as drawn, so a start can sit short of its far end
+                    run = max(run, sum(math.dist(a, b) for a, b in zip(ch["line"], ch["line"][1:])) / loop.scale)
+                chutes.append({"join": ch["s"], "length": round(run, 1), "line": ch["line"], **extra})
             elif kind == "follow":
                 other = loops[ch["along"]]
                 # where the other track runs back into this one: its last point off this loop before rejoining
