@@ -170,27 +170,37 @@ function CourseSvg({ shape }: { shape: CourseShape }) {
   // Where turf and dirt cross, the top surface hides the one below instead of the two mixing.
   const top: Surface = SURFACE_ON_TOP[venue.id] ?? (track?.surface === "Turf" ? "Turf" : "Dirt");
   const surfaces: Surface[] = top === "Turf" ? ["Dirt", "Turf"] : ["Turf", "Dirt"];
+  // `own`: a chute of the top surface off a loop of the other one (Hanshin dirt 1400 starts on turf): where it runs into
+  // its loop, the loop shows, so it neither covers that loop nor shows over it.
   const pieces = shownTracks.flatMap((t) => [
-    { key: t.id, surface: t.surface, width: bandPx(t), d: svgPath(t.line.map(([x, y]) => px(x, y))) + "Z" },
+    { key: t.id, surface: t.surface, width: bandPx(t), d: svgPath(t.line.map(([x, y]) => px(x, y))) + "Z", own: undefined as string | undefined },
     ...(t.chutes ?? [])
       .filter((c) => !shape.props.hideUnused || c === used)
-      .map((c, i) => ({ key: `${t.id}-${i}`, surface: c.surface ?? t.surface, width: bandPx(t), d: svgPath(c.line.map(([x, y]) => px(x, y))) })),
+      .map((c, i) => {
+        const surface = c.surface ?? t.surface;
+        return { key: `${t.id}-${i}`, surface, width: bandPx(t), d: svgPath(c.line.map(([x, y]) => px(x, y))), own: surface === top && surface !== t.surface ? t.id : undefined };
+      }),
   ]);
-  const maskId = `${shape.id.replace(/\W/g, "-")}-under`;
+  const maskId = (what: string) => `${shape.id.replace(/\W/g, "-")}-${what}`;
+  const hide = (what: string, cover: typeof pieces) => (
+    <mask key={what} id={maskId(what)} maskUnits="userSpaceOnUse" x={0} y={0} width={frame.w} height={frame.h}>
+      <rect width={frame.w} height={frame.h} fill="#FFFFFF" />
+      <g stroke="#000000" fill="none" strokeLinejoin="round" strokeLinecap="round">
+        {cover.map((p) => (
+          <path key={p.key} d={p.d} strokeWidth={p.width} />
+        ))}
+      </g>
+    </mask>
+  );
+  const owners = [...new Set(pieces.flatMap((p) => p.own ?? []))];
   return (
     <SVGContainer>
-      <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={frame.w} height={frame.h}>
-        <rect width={frame.w} height={frame.h} fill="#FFFFFF" />
-        <g stroke="#000000" fill="none" strokeLinejoin="round" strokeLinecap="round">
-          {pieces.filter((p) => p.surface === top).map((p) => (
-            <path key={p.key} d={p.d} strokeWidth={p.width} />
-          ))}
-        </g>
-      </mask>
+      {hide("under", pieces.filter((p) => p.surface === top && !p.own))}
+      {owners.map((id) => hide(`off-${id}`, pieces.filter((p) => p.key === id)))}
       {surfaces.map((sf) => (
-        <g key={sf} opacity={0.35} stroke={BAND[sf]} fill="none" strokeLinejoin="round" strokeLinecap="round" mask={sf === top ? undefined : `url(#${maskId})`}>
+        <g key={sf} opacity={0.35} stroke={BAND[sf]} fill="none" strokeLinejoin="round" strokeLinecap="round" mask={sf === top ? undefined : `url(#${maskId("under")})`}>
           {pieces.filter((p) => p.surface === sf).map((p) => (
-            <path key={p.key} d={p.d} strokeWidth={p.width} />
+            <path key={p.key} d={p.d} strokeWidth={p.width} mask={p.own && `url(#${maskId(`off-${p.own}`)})`} />
           ))}
         </g>
       ))}
