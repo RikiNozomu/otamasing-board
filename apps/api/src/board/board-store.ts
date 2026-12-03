@@ -49,7 +49,8 @@ export class BoardStore {
 
   /** Store an edit. Call inside lock(). */
   async apply(roomId: string, diff: Pick<BoardDiff, "put" | "remove">) {
-    await this.load(roomId);
+    // Not load(): that reads and parses the whole board (pictures included) on every drag step.
+    if (!(await this.redis.client.hexists(key(roomId), LOADED))) await this.load(roomId);
     const tx = this.redis.client.multi();
     if (diff.put.length) tx.hset(key(roomId), Object.fromEntries(diff.put.map((r) => [r.id, JSON.stringify(r)])));
     if (diff.remove.length) tx.hdel(key(roomId), ...diff.remove);

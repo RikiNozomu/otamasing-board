@@ -4,6 +4,7 @@ import { defaultColor } from "@board/shared/rooms";
 import { useMemo, useState } from "react";
 import { atom, createUserId, type Editor, react, Tldraw, type TLUiOverrides, type TLUserPreferences, UserRecordType, unsafe__withoutCapture } from "tldraw";
 import "tldraw/tldraw.css";
+import { boardAssets } from "./assets";
 import { rotateByDrag } from "./course";
 import { guardScreen, ScreenTool, TvIcon } from "./screen";
 import { boardShapeUtils, stampNextColors } from "./shapes";
@@ -69,6 +70,7 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
         shapeUtils={boardShapeUtils}
         components={boardComponents}
         tools={BOARD_TOOLS}
+        assets={boardAssets}
         overrides={OVERRIDES}
         cameraOptions={CAMERA}
         onMount={(editor) => {
