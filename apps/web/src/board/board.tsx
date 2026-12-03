@@ -4,6 +4,7 @@ import { defaultColor } from "@board/shared/rooms";
 import { useMemo, useState } from "react";
 import { atom, createUserId, type Editor, react, Tldraw, type TLUiOverrides, type TLUserPreferences, UserRecordType, unsafe__withoutCapture } from "tldraw";
 import "tldraw/tldraw.css";
+import { boardAssets } from "./assets";
 import { rotateByDrag } from "./course";
 import { guardScreen, ScreenTool, TvIcon } from "./screen";
 import { boardShapeUtils, stampNextColors } from "./shapes";
@@ -47,6 +48,7 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
   const [status, setStatus] = useState<BoardStatus>("connecting");
   const [error, setError] = useState<string | null>(null);
 
+  const assets = useMemo(() => boardAssets(roomId), [roomId]);
   const { user, users, $user, setColor } = useMemo(() => {
     const color = defaultColor(me.id);
     const $user = atom("board user", UserRecordType.create({ id: createUserId(me.id), name: me.displayName, color, imageUrl: me.avatarUrl ?? "" }));
@@ -69,6 +71,7 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
         shapeUtils={boardShapeUtils}
         components={boardComponents}
         tools={BOARD_TOOLS}
+        assets={assets}
         overrides={OVERRIDES}
         cameraOptions={CAMERA}
         onMount={(editor) => {

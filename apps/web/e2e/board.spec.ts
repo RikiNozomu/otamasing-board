@@ -48,6 +48,43 @@ test("people in a room see each other's drawing and cursor live, and the board s
   await expect(guest.page.locator(".tl-shape")).toHaveCount(1);
 });
 
+test("a big picture dropped on the board is shrunk, stored as a file, and reaches everyone and stays after a reload", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "dropping a file; the desktop run covers it");
+  const owner = await newUser(browser);
+  const guest = await newUser(browser);
+  const roomId = await createRoom(owner.page, "Pictures");
+  await owner.page.request.post(`/api/rooms/${roomId}/members`, { data: { username: guest.username } });
+  await guest.page.goto(`/rooms/${roomId}`);
+  await boardReady(owner.page);
+  await boardReady(guest.page);
+
+  // A 1800×1200 noise PNG is about 6 MB: over the 5 MB limit for a socket message or a stored picture as it is.
+  await owner.page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1800, height: 1200 });
+    const ctx = canvas.getContext("2d")!;
+    const pixels = ctx.createImageData(canvas.width, canvas.height);
+    crypto.getRandomValues(pixels.data.subarray(0, 65536));
+    for (let i = 65536; i < pixels.data.length; i += 65536) pixels.data.copyWithin(i, 0, 65536);
+    for (let i = 0; i < pixels.data.length; i += 997) pixels.data[i] = (i * 31) & 255;
+    for (let i = 3; i < pixels.data.length; i += 4) pixels.data[i] = 255;
+    ctx.putImageData(pixels, 0, 0);
+    const png = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([png], "big.png", { type: "image/png" }));
+    const el = document.querySelector(".tl-canvas")!;
+    for (const type of ["dragenter", "dragover", "drop"]) el.dispatchEvent(new DragEvent(type, { dataTransfer: dt, clientX: 600, clientY: 400, bubbles: true, cancelable: true }));
+  });
+  const picture = (page: Page) => page.locator('.tl-shape[data-shape-type="image"] img');
+  const stored = new RegExp(`^/api/assets/rooms/${roomId}/[\\w-]+\\.webp$`);
+  await expect(picture(guest.page)).toHaveAttribute("src", stored);
+  await owner.page.reload();
+  await boardReady(owner.page);
+  await expect(picture(owner.page)).toHaveAttribute("src", stored);
+  // The file itself: shrunk to 2048 px at most, as WebP.
+  const res = await owner.page.request.get((await picture(owner.page).getAttribute("src"))!);
+  expect(res.headers()["content-type"]).toBe("image/webp");
+});
+
 test("a view-only member can watch but not draw, and a banned member is sent out", async ({ browser, isMobile }) => {
   test.skip(isMobile, "drawing with a mouse; the desktop run covers the live board");
   const owner = await newUser(browser);

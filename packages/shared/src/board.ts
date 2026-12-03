@@ -68,3 +68,7 @@ export type ClientEvents = {
   diff: (d: BoardDiff) => void;
   presence: (record: BoardRecord) => void;
 };
+
+/** Pictures on a board are stored as files (Cloudflare R2) of these types, at most this size each. */
+export const ASSET_TYPES = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" } as const;
+export const ASSET_MAX_BYTES = 5_000_000;
