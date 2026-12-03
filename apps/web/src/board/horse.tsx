@@ -103,7 +103,7 @@ function HorseToken({ shape }: { shape: HorseShape }) {
     <HTMLContainer>
       <div
         data-horse={p.number}
-        className="grid place-items-center rounded-full font-display font-bold leading-none"
+        className="grid place-items-center rounded-full font-number font-bold leading-none tracking-tighter"
         style={{ width: p.size, height: p.size, background: c.bg, color: c.fg, border: `${k}px solid ${c.edge}`, fontSize: 5 * k, boxShadow: `0 ${k / 2}px ${k}px rgb(0 0 0 / .4)` }}
       >
         {p.number}
@@ -120,7 +120,7 @@ function HorseToken({ shape }: { shape: HorseShape }) {
             </span>
           )}
           {jockey && (
-            <span className="flex items-center gap-[0.25em] text-[0.75em] leading-tight">
+            <span className="flex items-center gap-[0.25em] font-display text-[0.75em] leading-tight">
               {flag(p.jockeyCountry)}
               {jockey}
             </span>
@@ -499,7 +499,7 @@ function HorsePanel() {
             <li key={h.id} className="border-b border-band-alt last:border-b-0">
               <div className="flex items-center">
                 <button type="button" onClick={() => show(h)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-2 text-left hover:bg-band">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full font-display font-bold" style={{ background: c.bg, color: c.fg, border: `2px solid ${c.edge}` }}>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full font-number text-sm font-bold tracking-tighter" style={{ background: c.bg, color: c.fg, border: `2px solid ${c.edge}` }}>
                     {h.props.number}
                   </span>
                   <span className="grid min-w-0">
@@ -508,7 +508,7 @@ function HorsePanel() {
                       {h.props.name || "(ยังไม่มีชื่อ)"}
                     </span>
                     {h.props.jockey && (
-                      <span className="flex items-center gap-1 truncate text-xs text-ink-muted">
+                      <span className="flex items-center gap-1 truncate font-display text-xs text-ink-muted">
                         <Flag code={h.props.jockeyCountry} />
                         {h.props.jockey}
                       </span>
