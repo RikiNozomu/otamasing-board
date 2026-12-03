@@ -345,3 +345,43 @@ test("the horse panel scrolls down to its add button with a full field", async (
   await add.click();
   await expect(list).toHaveCount(17);
 });
+
+test("horses grow up to ten times to scale, and a horse the coach points at or selects shows its name on the presentation", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "the desktop run covers the presentation");
+  const { page } = await newUser(browser);
+  const roomId = await createRoom(page, "Pointing");
+  await boardReady(page);
+  await page.getByRole("button", { name: "ม้า", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "ม้า" });
+  await panel.getByLabel("นำเข้าจาก compact JSON").setInputFiles(RACE_FILE);
+  await panel.getByLabel("เรซในไฟล์").selectOption({ label: "Tokyo · Japan Cup (3 ตัว)" });
+  await panel.getByRole("button", { name: "นำเข้า (แทนม้าเดิม)" }).click();
+  await panel.getByLabel(/ขนาดม้า/).fill("1000");
+  await expect(page.locator('[data-horse="1"]')).toHaveCSS("width", "90px");
+  await panel.getByLabel(/ขนาดม้า/).fill("300");
+  await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("hover");
+  await page.getByRole("button", { name: "ม้า", exact: true }).click();
+
+  const { presentToken } = (await (await page.request.get(`/api/rooms/${roomId}`)).json()) as { presentToken: string };
+  const viewer = await (await browser.newContext()).newPage();
+  await viewer.goto(`/p/${presentToken}`);
+  const name = viewer.locator(".tl-shape").getByText("Calandagan");
+  await expect(viewer.locator('[data-horse="1"]')).toBeAttached();
+  await expect(name).toHaveCount(0);
+
+  // Pointing at a horse shows its name there, as it does for the coach, until the pointer moves off it.
+  const board = (await page.getByTestId("board").boundingBox())!;
+  const disc = (await page.locator('[data-horse="1"]').boundingBox())!;
+  await page.mouse.move(disc.x + disc.width / 2, disc.y + disc.height / 2, { steps: 4 });
+  await expect(page.locator(".tl-shape").getByText("Calandagan")).toBeVisible();
+  await expect(name).toBeAttached();
+  await page.mouse.move(board.x + board.width - 20, board.y + board.height - 20, { steps: 4 });
+  await expect(name).toHaveCount(0);
+
+  // A selected horse keeps its name up wherever the pointer goes.
+  await page.mouse.click(disc.x + disc.width / 2, disc.y + disc.height / 2);
+  await page.mouse.move(board.x + board.width - 20, board.y + board.height - 20, { steps: 4 });
+  await expect(name).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(name).toHaveCount(0);
+});
