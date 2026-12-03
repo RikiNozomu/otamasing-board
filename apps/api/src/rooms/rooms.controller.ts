@@ -42,7 +42,7 @@ export class RoomsController {
   @Post()
   async create(@CurrentUser() user: User, @Body() body: unknown): Promise<RoomDetail> {
     const { name } = parseBody(createRoomBody, body);
-    const room = await this.prisma.db.room.create({ data: { name, ownerId: user.id, members: { create: { userId: user.id } } } });
+    const room = await this.prisma.db.room.create({ data: { name, ownerId: user.id, presentToken: newToken(), members: { create: { userId: user.id } } } });
     return this.detail(room.id, user);
   }
 
@@ -131,7 +131,7 @@ export class RoomsController {
   @Post(":id/invite-link")
   async newLink(@CurrentUser() user: User, @Param("id") id: string): Promise<RoomDetail> {
     await this.rooms.ownerAccess(id, user);
-    await this.prisma.db.room.update({ where: { id }, data: { inviteToken: randomBytes(18).toString("base64url") } });
+    await this.prisma.db.room.update({ where: { id }, data: { inviteToken: newToken() } });
     return this.detail(id, user);
   }
 
@@ -142,26 +142,19 @@ export class RoomsController {
     return this.detail(id, user);
   }
 
-  /** Turn the presentation on, or replace its link (viewers of the old link are sent out). */
+  /** Replace the presentation link (viewers of the old link are sent out). The presentation itself is always on. */
   @Post(":id/present-link")
   async newPresentLink(@CurrentUser() user: User, @Param("id") id: string): Promise<RoomDetail> {
     await this.rooms.ownerAccess(id, user);
-    await this.prisma.db.room.update({ where: { id }, data: { presentToken: randomBytes(18).toString("base64url") } });
-    await this.board.closePresentation(id);
-    return this.detail(id, user);
-  }
-
-  /** Turn the presentation off. */
-  @Delete(":id/present-link")
-  async removePresentLink(@CurrentUser() user: User, @Param("id") id: string): Promise<RoomDetail> {
-    await this.rooms.ownerAccess(id, user);
-    await this.prisma.db.room.update({ where: { id }, data: { presentToken: null } });
+    await this.prisma.db.room.update({ where: { id }, data: { presentToken: newToken() } });
     await this.board.closePresentation(id);
     return this.detail(id, user);
   }
 
   private async detail(id: string, user: User): Promise<RoomDetail> {
     const { isOwner, canEdit } = await this.rooms.access(id, user);
+    // Rooms from before the presentation was always on may have no link yet.
+    if (isOwner) await this.prisma.db.room.updateMany({ where: { id, presentToken: null }, data: { presentToken: newToken() } });
     const room = await this.prisma.db.room.findUniqueOrThrow({
       where: { id },
       include: { owner: PERSON, members: { include: { user: PERSON }, orderBy: { joinedAt: "asc" } } },
@@ -202,3 +195,5 @@ export class InvitesController {
     return { roomId: room.id };
   }
 }
+
+const newToken = () => randomBytes(18).toString("base64url");

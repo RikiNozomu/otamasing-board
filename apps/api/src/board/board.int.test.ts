@@ -45,6 +45,7 @@ describe("live board", () => {
   const http = (cookie: string) => ({
     post: (path: string, body?: object) => request(app.getHttpServer()).post(path).set("Cookie", cookie).send(body),
     patch: (path: string, body: object) => request(app.getHttpServer()).patch(path).set("Cookie", cookie).send(body),
+    get: (path: string) => request(app.getHttpServer()).get(path).set("Cookie", cookie),
   });
 
   /** An owner with a room and a member in it. */
@@ -209,11 +210,15 @@ describe("live board", () => {
     await join(a, roomId);
     expect(await join(b, roomId)).toMatchObject({ canEdit: true, canFrame: false });
     const screen = { ...shape("screen"), type: "screen" };
+    const another = { ...shape("screen-page2"), type: "screen" }; // a screen on another page
 
     const refused = next(b, "reset");
     b.emit("diff", { seq: 1, put: [screen], remove: [] });
     expect(await refused).toMatchObject({ canFrame: false });
     expect(await redis.hget(`board:${roomId}`, "shape:screen")).toBeNull();
+    const refusedToo = next(b, "reset");
+    b.emit("diff", { seq: 1, put: [{ ...another, id: "shape:anything" }], remove: [] }); // a screen by its type, whatever its id
+    await refusedToo;
 
     const access = next(b, "access");
     await http(owner.cookie).patch(`/api/rooms/${roomId}`, { frameEveryone: true }).expect(200);
@@ -222,9 +227,13 @@ describe("live board", () => {
     b.emit("diff", { seq: 2, put: [screen], remove: [] });
     await echo;
     expect(await redis.hget(`board:${roomId}`, "shape:screen")).not.toBeNull();
+    const echo2 = next(b, "diff");
+    b.emit("diff", { seq: 3, put: [another], remove: [] });
+    await echo2;
+    expect(await redis.hget(`board:${roomId}`, "shape:screen-page2")).not.toBeNull();
   });
 
-  it("shows the board to a presentation link without signing in, until the owner turns it off", async () => {
+  it("shows the board to a presentation link without signing in, until the owner replaces the link", async () => {
     const { owner, roomId } = await room();
     const a = connect(owner.cookie);
     await join(a, roomId);
@@ -233,7 +242,7 @@ describe("live board", () => {
     await echo;
 
     expect(await watch(connect(undefined, true), "nope")).toMatchObject({ ok: false });
-    const { body } = await http(owner.cookie).post(`/api/rooms/${roomId}/present-link`).expect(201);
+    const { body } = await http(owner.cookie).get(`/api/rooms/${roomId}`).expect(200); // always on: the room has a link from the start
     const viewer = connect(undefined, true);
     expect(await watch(viewer, body.presentToken)).toEqual({ ok: true, name: "Japan Cup", cursorFadeSec: 3, records: { "shape:one": shape("one") }, peers: [] });
 
@@ -249,8 +258,10 @@ describe("live board", () => {
     expect(await redis.hget(`board:${roomId}`, "shape:sneaky")).toBeNull();
 
     const closed = next(viewer, "kicked");
-    await request(app.getHttpServer()).delete(`/api/rooms/${roomId}/present-link`).set("Cookie", owner.cookie).expect(200);
+    const fresh = (await http(owner.cookie).post(`/api/rooms/${roomId}/present-link`).expect(201)).body.presentToken;
     expect(await closed).toEqual({ reason: "closed" });
+    expect(fresh).not.toBe(body.presentToken);
+    expect(await watch(connect(undefined, true), fresh)).toMatchObject({ ok: true });
     expect(await watch(connect(undefined, true), body.presentToken)).toMatchObject({ ok: false });
   });
 });

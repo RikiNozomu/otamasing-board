@@ -19,15 +19,17 @@ import {
 } from "tldraw";
 import { CourseBar } from "./course";
 import { HorseButton } from "./horse";
-import { ScreenButton } from "./screen";
+import { $canFrame, ScreenButton, ScreenPanel } from "./screen";
 import { isHex, nextColors, type ShapeColors } from "./shapes";
 
 /** Drawing colours: the design system's plus a few for marking up races. No red: red is the G1 badge's. */
 export const SWATCHES = ["#000000", "#FFFFFF", "#0A056B", "#2F6FE0", "#2FA4E7", "#2E9E5B", "#FFED0D", "#EFD179", "#F28C28", "#7B3FBF", "#E35DA8", "#8A8FA8"];
 
 const EDIT_TOOLS = ["select", "hand", "draw", "eraser", "laser", "text", "rectangle", "ellipse", "triangle", "arrow", "line"];
+/** The screen tool, for whoever may place presentation screens. */
+const FRAME_TOOLS = [...EDIT_TOOLS, "screen"];
 const VIEW_TOOLS = ["select", "hand", "laser"];
-const IDLE_TOOLS = ["select", "hand", "laser", "eraser"];
+const IDLE_TOOLS = ["select", "hand", "laser", "eraser", "screen"];
 const SIZES = [
   ["s", "บาง"],
   ["m", "กลาง"],
@@ -51,7 +53,7 @@ function ToolButton({ id }: { id: string }) {
   const label = msg(tool.label) + (tool.kbd ? ` (${tool.kbd.toUpperCase()})` : "");
   return (
     <button type="button" className={btn} data-on={on} title={label} aria-label={label} aria-pressed={on} onClick={() => tool.onSelect("toolbar")}>
-      <Icon icon={tool.icon as string} label={label} />
+      {typeof tool.icon === "string" ? <Icon icon={tool.icon} label={label} /> : tool.icon}
     </button>
   );
 }
@@ -65,6 +67,7 @@ function BoardToolbar() {
   const narrow = useBreakpoint() < PORTRAIT_BREAKPOINT.TABLET_SM;
   const [styles, setStyles] = useState(false);
   const editor = useEditor();
+  const canFrame = useValue("can frame", () => $canFrame.get(), []);
   // On wider screens the panel shows while there is something to style (a selection or a drawing tool) or to unlock.
   const styling = useValue("styling", () => editor.getSelectedShapeIds().length > 0 || !IDLE_TOOLS.includes(editor.getCurrentToolId()) || lockedShapeIds(editor).length > 0, [editor]);
   return (
@@ -75,7 +78,7 @@ function BoardToolbar() {
         </div>
       )}
       <nav aria-label="เครื่องมือ" className="m-2 flex flex-wrap justify-center border border-band-alt bg-background shadow-md">
-        {(readonly ? VIEW_TOOLS : EDIT_TOOLS).map((id) => (
+        {(readonly ? VIEW_TOOLS : canFrame ? FRAME_TOOLS : EDIT_TOOLS).map((id) => (
           <ToolButton key={id} id={id} />
         ))}
         {narrow && !readonly && (
@@ -300,6 +303,7 @@ export const boardComponents: TLComponents = {
   Toolbar: BoardToolbar,
   MenuPanel: BoardMenu,
   StylePanel: null, // the style panel sits above the tool bar
+  SharePanel: ScreenPanel,
   TopPanel: CourseBar,
   MainMenu: null,
   HelpMenu: null,
