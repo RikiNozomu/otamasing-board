@@ -1,6 +1,6 @@
 import { venueByName } from "@board/shared/courses";
 import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberScheme, SCHEME_TH, schemeColors } from "@board/shared/horses";
-import { type ChangeEvent, type CSSProperties, type FormEvent, useState } from "react";
+import { type ChangeEvent, type CSSProperties, type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
 import { horseScale, pageCourse, placeCourse, STAGGER, STALL, startGate } from "./course";
@@ -412,8 +412,19 @@ function HorsePanel() {
     editor.zoomToBounds(new Box(c.x - 125 * k, c.y - 80 * k, 250 * k, 160 * k), { animation: { duration: 300 } });
   }
 
+  // The panel starts below the site header, room bar and board menu, so a fixed vh offset cut off its bottom
+  // (the "เพิ่มม้า" button) behind the board's edge: fit it to the space actually left under it.
+  const panel = useRef<HTMLElement>(null);
+  const [maxHeight, setMaxHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const fit = () => setMaxHeight(Math.max(160, window.innerHeight - panel.current!.getBoundingClientRect().top - 8));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
   return (
-    <aside aria-label="ม้า" className="absolute top-full left-0 mt-1 max-h-[calc(100vh-8rem)] w-80 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto border border-band-alt bg-background shadow-md">
+    <aside ref={panel} style={{ maxHeight }} aria-label="ม้า" className="absolute top-full left-0 mt-1 w-80 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto border border-band-alt bg-background shadow-md">
       {!readonly && (
         <div className="grid grid-cols-1 gap-3 border-b border-band-alt p-3">
           <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">

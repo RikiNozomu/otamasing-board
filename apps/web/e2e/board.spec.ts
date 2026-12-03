@@ -282,3 +282,29 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await expect(guestPanel.getByRole("listitem")).toHaveCount(3);
   await expect(guestPanel.getByRole("button", { name: /แก้ไข|ลบ|เพิ่มม้า/ })).toHaveCount(0);
 });
+
+test("the horse panel scrolls down to its add button with a full field", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "the desktop run covers the horse panel");
+  const { page } = await newUser(browser);
+  await createRoom(page, "Full field");
+  await boardReady(page);
+  await page.getByRole("button", { name: "ม้า", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "ม้า" });
+  const runners = Array.from({ length: 16 }, (_, i) => ({ number: i + 1, name: `Horse ${i + 1}`, jockey: `Jockey ${i + 1}` }));
+  await panel.getByLabel("นำเข้าจาก compact JSON").setInputFiles({
+    name: "field.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, races: [{ course: "Chukyo", name: "Champions Cup", surface: "Dirt", distanceM: 1800, runners }] })),
+  });
+  await panel.getByRole("button", { name: "นำเข้า (แทนม้าเดิม)" }).click();
+  const list = panel.getByRole("list", { name: "รายชื่อม้า" }).getByRole("listitem");
+  await expect(list).toHaveCount(16);
+
+  // The panel ends inside the window, so scrolling it reaches the button under the list.
+  const add = panel.getByRole("button", { name: "เพิ่มม้า" });
+  await add.scrollIntoViewIfNeeded();
+  const box = (await add.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await add.click();
+  await expect(list).toHaveCount(17);
+});
