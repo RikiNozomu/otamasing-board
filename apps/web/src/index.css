@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./fonts/otamasing/otamasing-fonts.css";
+/* Horse numbers (saddle cloths), Latin digits only. */
+@import "@fontsource/ibm-plex-mono/latin-700.css";
 
 /* Dark mode follows <html data-theme="dark">, set before first paint (not offered yet). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -43,6 +45,7 @@
   --font-thai: "Otamasing Sans", "Kanit", sans-serif;
   --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
   --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-number: "IBM Plex Mono", ui-monospace, monospace;
 
   /* shadcn/ui roles, mapped onto the brand tokens. Square corners everywhere (design system: radius-none). */
   --radius: 0px;
@@ -91,6 +94,7 @@
   --font-sans: "Otamasing Sans", "Kanit", sans-serif;
   --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
   --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-number: "IBM Plex Mono", ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
