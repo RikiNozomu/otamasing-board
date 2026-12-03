@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import {
   DefaultFillStyle,
   DefaultPageMenu,
@@ -97,8 +97,9 @@ function BoardMenu() {
   const readonly = useReadonly();
   const canUndo = useValue("can undo", () => editor.getCanUndo(), [editor]);
   const canRedo = useValue("can redo", () => editor.getCanRedo(), [editor]);
+  const pageN = useValue("page number", () => editor.getPages().findIndex((p) => p.id === editor.getCurrentPageId()) + 1, [editor]);
   return (
-    <div className="pointer-events-auto relative flex items-center border-r border-b border-band-alt bg-background">
+    <div className="pointer-events-auto relative flex items-center border-r border-b border-band-alt bg-background" style={{ "--page-n": `"${pageN}"` } as CSSProperties}>
       {!readonly && (
         <>
           <button type="button" className={btn} title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ" disabled={!canUndo} onClick={() => editor.undo()}>
