@@ -1,11 +1,12 @@
+import { ASSET_MAX_BYTES, ASSET_TYPES } from "@board/shared/board";
 import type { TLAssetStore } from "tldraw";
 
 /** Longest side a pasted or dropped picture is kept at. */
 const MAX_SIDE = 2048;
 /**
- * A picture travels inside its asset record, in one socket.io message, so it must stay well under the server's
- * 5 MB message limit (a bigger one dropped the connection and left the shape without its picture: a grey box).
- * shortcut: pictures live inline in the board; move them to object storage if boards grow past a few dozen.
+ * A picture kept inside the board (no file storage set up, or a type R2 doesn't take) travels in its asset record,
+ * in one socket.io message, so it must stay well under the server's 5 MB message limit: a bigger one dropped the
+ * connection and left the shape without its picture (a grey box).
  */
 export const MAX_DATA_URL = 3_000_000;
 
@@ -31,11 +32,23 @@ async function shrink(file: File): Promise<Blob> {
   return webp && webp.size < file.size ? webp : file;
 }
 
-/** Pictures go into the board as small data URLs; one too big even after shrinking is refused (tldraw shows a toast). */
-export const boardAssets: TLAssetStore = {
-  async upload(_asset, file) {
-    const src = await toDataUrl(await shrink(file));
-    if (src.length > MAX_DATA_URL) throw new Error("ไฟล์ใหญ่เกินไป");
-    return { src };
-  },
-};
+/** Inside the board, when it is small enough; otherwise refused (tldraw shows a toast). */
+async function inline(blob: Blob) {
+  const src = await toDataUrl(blob);
+  if (src.length > MAX_DATA_URL) throw new Error("ไฟล์ใหญ่เกินไป");
+  return { src };
+}
+
+/** A room's pictures: shrunk, then stored as files in R2 with the board keeping their links. */
+export function boardAssets(roomId: string): TLAssetStore {
+  return {
+    async upload(_asset, file) {
+      const blob = await shrink(file);
+      if (!(blob.type in ASSET_TYPES) || blob.size > ASSET_MAX_BYTES) return inline(blob);
+      const res = await fetch(`/api/rooms/${roomId}/assets`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+      if (res.status === 503) return inline(blob); // no file storage set up (local runs)
+      if (!res.ok) throw new Error(`อัปโหลดรูปไม่ได้ (${res.status})`);
+      return (await res.json()) as { src: string };
+    },
+  };
+}

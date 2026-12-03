@@ -48,6 +48,7 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
   const [status, setStatus] = useState<BoardStatus>("connecting");
   const [error, setError] = useState<string | null>(null);
 
+  const assets = useMemo(() => boardAssets(roomId), [roomId]);
   const { user, users, $user, setColor } = useMemo(() => {
     const color = defaultColor(me.id);
     const $user = atom("board user", UserRecordType.create({ id: createUserId(me.id), name: me.displayName, color, imageUrl: me.avatarUrl ?? "" }));
@@ -70,7 +71,7 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
         shapeUtils={boardShapeUtils}
         components={boardComponents}
         tools={BOARD_TOOLS}
-        assets={boardAssets}
+        assets={assets}
         overrides={OVERRIDES}
         cameraOptions={CAMERA}
         onMount={(editor) => {

@@ -48,7 +48,7 @@ test("people in a room see each other's drawing and cursor live, and the board s
   await expect(guest.page.locator(".tl-shape")).toHaveCount(1);
 });
 
-test("a big picture dropped on the board is shrunk so it reaches everyone and stays after a reload", async ({ browser, isMobile }) => {
+test("a big picture dropped on the board is shrunk, stored as a file, and reaches everyone and stays after a reload", async ({ browser, isMobile }) => {
   test.skip(isMobile, "dropping a file; the desktop run covers it");
   const owner = await newUser(browser);
   const guest = await newUser(browser);
@@ -58,7 +58,7 @@ test("a big picture dropped on the board is shrunk so it reaches everyone and st
   await boardReady(owner.page);
   await boardReady(guest.page);
 
-  // A 1800×1200 noise PNG is about 6 MB: over the server's 5 MB message limit as it is.
+  // A 1800×1200 noise PNG is about 6 MB: over the 5 MB limit for a socket message or a stored picture as it is.
   await owner.page.evaluate(async () => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 1800, height: 1200 });
     const ctx = canvas.getContext("2d")!;
@@ -75,10 +75,14 @@ test("a big picture dropped on the board is shrunk so it reaches everyone and st
     for (const type of ["dragenter", "dragover", "drop"]) el.dispatchEvent(new DragEvent(type, { dataTransfer: dt, clientX: 600, clientY: 400, bubbles: true, cancelable: true }));
   });
   const picture = (page: Page) => page.locator('.tl-shape[data-shape-type="image"] img');
-  await expect(picture(guest.page)).toHaveAttribute("src", /^data:image\/webp;base64,/);
+  const stored = new RegExp(`^/api/assets/rooms/${roomId}/[\\w-]+\\.webp$`);
+  await expect(picture(guest.page)).toHaveAttribute("src", stored);
   await owner.page.reload();
   await boardReady(owner.page);
-  await expect(picture(owner.page)).toHaveAttribute("src", /^data:image\/webp;base64,/);
+  await expect(picture(owner.page)).toHaveAttribute("src", stored);
+  // The file itself: shrunk to 2048 px at most, as WebP.
+  const res = await owner.page.request.get((await picture(owner.page).getAttribute("src"))!);
+  expect(res.headers()["content-type"]).toBe("image/webp");
 });
 
 test("a view-only member can watch but not draw, and a banned member is sent out", async ({ browser, isMobile }) => {
