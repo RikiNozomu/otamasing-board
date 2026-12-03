@@ -71,7 +71,7 @@ test("the owner draws screens, puts one on air or pauses it, and the presentatio
   // The owner can let members draw and switch screens.
   await owner.page.getByRole("button", { name: "ตั้งค่าห้อง" }).click();
   await owner.page.getByRole("switch", { name: /สมาชิกวาด ย้าย และเปิด\/ปิดจอนำเสนอได้/ }).click();
-  await expect(guest.page.getByRole("button", { name: "จอ", exact: true })).toBeVisible();
+  await expect(guest.page.getByRole("button", { name: /^กำลังนำเสนอจอหน้า 1/ })).toBeVisible();
   await expect(guest.page.getByRole("button", { name: /จอนำเสนอ \(ลากเป็น 16:9\)/ })).toBeVisible();
   await guest.page.close();
 
@@ -112,16 +112,15 @@ test("each page has its own screen, and a page number beside the screen menu put
   await expect(owner.page.locator('.tl-shape[data-shape-type="screen"]')).toHaveCount(0);
   await expect(owner.page.getByRole("button", { name: /^หน้า 2 ยังไม่มีจอ/ })).toBeDisabled();
 
-  // This page's own screen, from the "จอ" menu; it is not on air until picked.
-  await owner.page.getByRole("button", { name: "จอ", exact: true }).click();
-  await owner.page.getByRole("menuitem", { name: "วาดจอ (16:9)" }).click();
+  // This page's own screen; it is not on air until picked.
+  await owner.page.getByRole("button", { name: /จอนำเสนอ \(ลากเป็น 16:9\)/ }).click();
   const box = (await owner.page.getByTestId("board").boundingBox())!;
   await owner.page.mouse.move(box.x + 300, box.y + 200);
   await owner.page.mouse.down();
   await owner.page.mouse.move(box.x + 500, box.y + 300, { steps: 6 });
   await owner.page.mouse.up();
   await owner.page.keyboard.press("Escape");
-  await expect(owner.page.getByText("จอนำเสนอ", { exact: true })).toBeVisible();
+  await expect(owner.page.locator('.tl-shape[data-shape-type="screen"]').getByText("จอนำเสนอ", { exact: true })).toBeVisible();
   await owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 2/ }).click();
   await expect(owner.page.getByText("จอนำเสนอ · กำลังนำเสนอ")).toBeVisible();
   await expect(owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 1/ })).toBeVisible();
@@ -131,7 +130,7 @@ test("each page has its own screen, and a page number beside the screen menu put
   await boardReady(owner.page);
   await owner.page.locator(".tlui-page-menu__trigger").click();
   await owner.page.locator(".tlui-page-menu__item").filter({ hasText: first.trim() }).first().click();
-  await expect(owner.page.getByText("จอนำเสนอ", { exact: true })).toBeVisible();
+  await expect(owner.page.locator('.tl-shape[data-shape-type="screen"]').getByText("จอนำเสนอ", { exact: true })).toBeVisible();
   await expect(owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 1/ })).toBeVisible();
   // Any page's screen goes on air from its number, without leaving this page.
   await owner.page.getByRole("button", { name: /^กำลังนำเสนอจอหน้า 2/ }).click();

@@ -1,5 +1,4 @@
 import { SCREEN_ID } from "@board/shared/board";
-import { useState } from "react";
 import {
   atom,
   Box,
@@ -232,17 +231,14 @@ export function followScreen(editor: Editor) {
   });
 }
 
-const item = "flex h-10 w-full cursor-pointer items-center px-3 text-left text-sm text-ink hover:bg-band disabled:cursor-default disabled:opacity-40";
-
 /**
- * In the board's top-left bar, for whoever may change screens: "จอ" opens this page's screen menu, and a number for
- * each page puts the presentation on that page's screen, or pauses it when it is already on.
+ * In the board's top-left bar, for whoever may change screens: after the "จอ" heading, a number for each page puts
+ * the presentation on that page's screen, or pauses it when it is already on.
  */
 export function ScreenButton({ className }: { className: string }) {
   const editor = useEditor();
   const readonly = useReadonly();
   const canFrame = useValue("can frame", () => $canFrame.get(), []);
-  const screen = useValue("page screen", () => pageScreen(editor), [editor]);
   const pages = useValue(
     "page screens",
     () => {
@@ -256,12 +252,7 @@ export function ScreenButton({ className }: { className: string }) {
     },
     [editor],
   );
-  const [open, setOpen] = useState(false);
   if (readonly || !canFrame) return null;
-  const run = (fn: () => void) => () => {
-    fn();
-    setOpen(false);
-  };
   const TITLE = {
     none: (n: number) => `หน้า ${n} ยังไม่มีจอ`,
     idle: (n: number) => `นำเสนอจอหน้า ${n}`,
@@ -270,9 +261,7 @@ export function ScreenButton({ className }: { className: string }) {
   } as const;
   return (
     <>
-      <button type="button" className={className} data-on={open} aria-expanded={open} title="จอนำเสนอของหน้านี้" aria-label="จอ" onClick={() => setOpen(!open)}>
-        <span className="font-display text-base font-semibold">จอ</span>
-      </button>
+      <span className="ml-1 flex h-10 shrink-0 items-center border-l border-band-alt px-3 whitespace-nowrap font-display text-base font-semibold text-ink-muted">จอนำเสนอ</span>
       {pages.map((p) => {
         const title = `${TITLE[p.state](p.n)} (${p.name})`;
         return (
@@ -294,35 +283,6 @@ export function ScreenButton({ className }: { className: string }) {
           </button>
         );
       })}
-      {open && (
-        <div role="menu" aria-label="จอนำเสนอของหน้านี้" className="absolute top-full left-0 mt-1 w-60 border border-band-alt bg-background py-1 shadow-md">
-          {!screen ? (
-            <button type="button" role="menuitem" className={item} onClick={run(() => editor.setCurrentTool("screen"))}>
-              วาดจอ (16:9)
-            </button>
-          ) : (
-            <>
-              <button type="button" role="menuitem" className={item} onClick={run(() => editor.zoomToBounds(editor.getShapePageBounds(screen)!, { animation: { duration: 300 } }))}>
-                ไปที่จอ
-              </button>
-              <button type="button" role="menuitem" className={item} onClick={run(() => editor.toggleLock([screen.id]))}>
-                {screen.isLocked ? "ปลดล็อกจอ (ย้าย/ปรับขนาดได้)" : "ล็อกจอ"}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={item}
-                onClick={run(() => {
-                  editor.markHistoryStoppingPoint("remove screen");
-                  editor.run(() => editor.deleteShapes([screen.id]), { ignoreShapeLock: true });
-                })}
-              >
-                ลบจอ
-              </button>
-            </>
-          )}
-        </div>
-      )}
     </>
   );
 }
