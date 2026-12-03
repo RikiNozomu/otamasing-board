@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { type Editor, type TLShape, Tldraw, useValue } from "tldraw";
 import "tldraw/tldraw.css";
 import { CAMERA } from "../board/board";
+import { $watching } from "../board/horse";
 import { followScreen, liveScreen } from "../board/screen";
 import { boardShapeUtils } from "../board/shapes";
 import { syncBoard } from "../board/sync";
@@ -46,6 +47,7 @@ export function PresentPage() {
         getShapeVisibility={hideScreens}
         onMount={(editor) => {
           setEditor(editor);
+          $watching.set(true);
           const stopFollow = followScreen(editor);
           const stopSync = syncBoard(editor, { watch: token }, null, {
             onStatus: () => {},
@@ -58,6 +60,7 @@ export function PresentPage() {
             },
           });
           return () => {
+            $watching.set(false);
             stopFollow();
             stopSync();
           };

@@ -1,9 +1,9 @@
 import { venueByName } from "@board/shared/courses";
 import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberScheme, SCHEME_TH, schemeColors } from "@board/shared/horses";
 import { type ChangeEvent, type CSSProperties, type FormEvent, useLayoutEffect, useRef, useState } from "react";
-import { Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
+import { atom, Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
-import { horseScale, pageCourse, placeCourse, STAGGER, STALL, startGate } from "./course";
+import { horseScale, MAX_HORSE_SIZE, pageCourse, placeCourse, STAGGER, STALL, startGate } from "./course";
 import { FLAGS } from "./flags";
 
 declare module "tldraw" {
@@ -13,6 +13,8 @@ declare module "tldraw" {
 }
 // Not shapes.ts's isHex: shapes.ts imports this file.
 const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
+/** Set on the presentation view: a horse someone points at or selects shows its name there as it does for them. */
+export const $watching = atom("watching", false);
 
 export type HorseShape = TLShape<"horse">;
 type HorseProps = HorseShape["props"];
@@ -91,7 +93,18 @@ function HorseToken({ shape }: { shape: HorseShape }) {
   const editor = useEditor();
   const settings = useValue("horse settings", () => horseSettings(editor), [editor]);
   const field = useValue("field size", () => pageHorses(editor).length, [editor]);
-  const near = useValue("horse hovered", () => editor.getHoveredShapeId() === shape.id || editor.getSelectedShapeIds().includes(shape.id), [editor, shape.id]);
+  const near = useValue(
+    "horse hovered",
+    () => {
+      if (editor.getHoveredShapeId() === shape.id || editor.getSelectedShapeIds().includes(shape.id)) return true;
+      // The top shape under their pointer, as tldraw picks the one they hover.
+      return (
+        $watching.get() &&
+        editor.getCollaboratorsOnCurrentPage().some((c) => c.selectedShapeIds.includes(shape.id) || (!!c.cursor && editor.getShapeAtPoint(c.cursor)?.id === shape.id))
+      );
+    },
+    [editor, shape.id],
+  );
   const p = shape.props;
   const c = colorsOf(p, settings.numberScheme, field);
   const name = settings.showName && p.name;
@@ -461,7 +474,7 @@ function HorsePanel() {
             <input
               type="range"
               min={50}
-              max={400}
+              max={MAX_HORSE_SIZE * 100}
               step={25}
               value={Math.round(settings.horseSize * 100)}
               onChange={(e) => resize(Number(e.currentTarget.value) / 100)}

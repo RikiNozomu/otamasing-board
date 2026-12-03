@@ -50,10 +50,12 @@ const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
  */
 export const STALL = 10;
 export const STAGGER = 11;
+/** Largest horse size, as a multiple of the to-scale disc. */
+export const MAX_HORSE_SIZE = 10;
 /** The page's horse size, from its meta: a multiple of the to-scale disc. Default 2x, so numbers are readable. */
 export function horseScale(editor: Editor) {
   const v = editor.getCurrentPage().meta.horseSize;
-  return typeof v === "number" && v >= 0.5 && v <= 4 ? v : 2;
+  return typeof v === "number" && v >= 0.5 && v <= MAX_HORSE_SIZE ? v : 2;
 }
 const NAVY = "#0A056B";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
