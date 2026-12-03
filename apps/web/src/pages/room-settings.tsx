@@ -98,12 +98,6 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
 
         <Group title="โหมดนำเสนอ">
           <div className="space-y-3">
-            <Switch
-              label="เปิดลิงก์นำเสนอ (ดูได้โดยไม่ต้อง login)"
-              checked={!!presentUrl}
-              disabled={busy}
-              onChange={(on) => void call("/present-link", on ? "POST" : "DELETE")}
-            />
             {presentUrl && (
               <>
                 <Input readOnly value={presentUrl} aria-label="ลิงก์นำเสนอ" onFocus={(e) => e.currentTarget.select()} />
@@ -117,9 +111,12 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
                   >
                     {copied === "present" ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
                   </Button>
-                  <Button variant="plain" disabled={busy} onClick={() => void call("/present-link", "POST")}>สร้างใหม่</Button>
+                  <Button variant="plain" disabled={busy} onClick={() => void call("/present-link", "POST")}>สร้างลิงก์ใหม่</Button>
                 </div>
-                <p className="text-xs text-ink-muted">หน้านำเสนอแสดงเฉพาะในกรอบนำเสนอ (ปุ่ม "จอ" บนกระดาน) พร้อมเคอร์เซอร์และเลเซอร์ของทุกคน</p>
+                <p className="text-xs text-ink-muted">
+                  ดูได้โดยไม่ต้อง login แสดงเฉพาะในจอที่กำลังนำเสนอ (ปุ่ม "นำเสนอ" ข้างปุ่ม "จอ" บนกระดาน) พร้อมเคอร์เซอร์และเลเซอร์ของทุกคน
+                  ตอนปิดจอชั่วคราวเป็นฉากหลังลายโลโก้ กด "สร้างลิงก์ใหม่" เพื่อยกเลิกลิงก์เดิม
+                </p>
               </>
             )}
             <label className="flex items-center justify-between gap-2 text-sm">
@@ -135,7 +132,7 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
                 ))}
               </select>
             </label>
-            <Switch label="สมาชิกย้ายและปรับขนาดกรอบนำเสนอได้ (ปิด = เจ้าของห้องเท่านั้น)" checked={room.frameEveryone} disabled={busy} onChange={(on) => void call("", "PATCH", { frameEveryone: on })} />
+            <Switch label="สมาชิกวาด ย้าย และเปิด/ปิดจอนำเสนอได้ (ปิด = เจ้าของห้องเท่านั้น)" checked={room.frameEveryone} disabled={busy} onChange={(on) => void call("", "PATCH", { frameEveryone: on })} />
           </div>
         </Group>
 

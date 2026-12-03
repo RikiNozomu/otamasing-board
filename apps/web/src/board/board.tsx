@@ -2,10 +2,10 @@ import type { Me } from "@board/shared/auth";
 import type { KickReason } from "@board/shared/board";
 import { defaultColor } from "@board/shared/rooms";
 import { useMemo, useState } from "react";
-import { atom, createUserId, type Editor, react, Tldraw, type TLUserPreferences, UserRecordType, unsafe__withoutCapture } from "tldraw";
+import { atom, createUserId, type Editor, react, Tldraw, type TLUiOverrides, type TLUserPreferences, UserRecordType, unsafe__withoutCapture } from "tldraw";
 import "tldraw/tldraw.css";
 import { rotateByDrag } from "./course";
-import { guardScreen } from "./screen";
+import { guardScreen, ScreenTool, TvIcon } from "./screen";
 import { boardShapeUtils, stampNextColors } from "./shapes";
 import { type BoardStatus, syncBoard } from "./sync";
 import { boardComponents } from "./toolbar";
@@ -15,6 +15,15 @@ function paintLaser(editor: Editor, color: string) {
   const t = unsafe__withoutCapture(() => editor.getCurrentTheme()); // don't re-run on the theme this changes
   editor.updateTheme({ ...t, colors: { ...t.colors, light: { ...t.colors.light, laser: color }, dark: { ...t.colors.dark, laser: color } } });
 }
+
+const BOARD_TOOLS = [ScreenTool];
+/** The screen tool's button: drag out a 16:9 presentation screen. */
+const OVERRIDES: TLUiOverrides = {
+  tools(editor, tools) {
+    tools.screen = { id: "screen", label: "จอนำเสนอ (ลากเป็น 16:9)", icon: <TvIcon />, onSelect: () => editor.setCurrentTool("screen") };
+    return tools;
+  },
+};
 
 /** Zoom far enough out to see a whole course, which is drawn large (8 px/m). */
 export const CAMERA = { zoomSteps: [0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8] };
@@ -59,6 +68,8 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
         users={users}
         shapeUtils={boardShapeUtils}
         components={boardComponents}
+        tools={BOARD_TOOLS}
+        overrides={OVERRIDES}
         cameraOptions={CAMERA}
         onMount={(editor) => {
           const stopStamp = stampNextColors(editor);

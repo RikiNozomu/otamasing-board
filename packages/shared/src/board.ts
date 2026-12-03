@@ -32,7 +32,7 @@ export const presenceRecord = z
 /** tldraw's user record id for one of our users. */
 export const boardUserId = (userId: string) => `user:${userId}`;
 
-/** The presentation frame: one per room, so it has a fixed id. Only the owner may change it unless they allow everyone. */
+/** Presentation screens (one a page) have ids starting with this. Only the owner may change them unless they allow everyone. */
 export const SCREEN_ID = "shape:screen";
 
 type Peers = { from: string; record: BoardRecord }[];

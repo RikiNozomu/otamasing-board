@@ -113,7 +113,9 @@ export class BoardGateway implements OnGatewayInit, OnGatewayDisconnect {
     const { roomId } = socket.data;
     if (!roomId || !socket.data.user) return;
     const parsed = boardDiff.safeParse(body);
-    const touchesScreen = parsed.success && (parsed.data.put.some((r) => r.id === SCREEN_ID) || parsed.data.remove.includes(SCREEN_ID));
+    // Presentation screens: their ids start with SCREEN_ID (the first one is SCREEN_ID itself).
+    const touchesScreen =
+      parsed.success && (parsed.data.put.some((r) => r.id.startsWith(SCREEN_ID) || (r as { type?: unknown }).type === "screen") || parsed.data.remove.some((id) => id.startsWith(SCREEN_ID)));
     if (!parsed.success || !socket.data.canEdit || (touchesScreen && !socket.data.canFrame)) {
       // Undo the client's local change by handing it the board as stored.
       await this.boards.lock(roomId, async () => {

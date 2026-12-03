@@ -42,7 +42,7 @@ export type RoomDetail = RoomSummary & {
   members: Member[];
   banned: Person[] | null;
   inviteToken: string | null;
-  /** The presentation link's secret (owner only); null when presentation is off. */
+  /** The presentation link's secret (owner only; always set for them, as the presentation is always on). */
   presentToken: string | null;
   cursorFadeSec: number;
   frameEveryone: boolean;
