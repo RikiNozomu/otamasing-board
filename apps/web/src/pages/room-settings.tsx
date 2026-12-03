@@ -113,10 +113,6 @@ export function RoomSettings({ room, onChange, onClose }: { room: RoomDetail; on
                   </Button>
                   <Button variant="plain" disabled={busy} onClick={() => void call("/present-link", "POST")}>สร้างลิงก์ใหม่</Button>
                 </div>
-                <p className="text-xs text-ink-muted">
-                  ดูได้โดยไม่ต้อง login แสดงเฉพาะในจอที่กำลังนำเสนอ (ปุ่ม "นำเสนอ" ข้างปุ่ม "จอ" บนกระดาน) พร้อมเคอร์เซอร์และเลเซอร์ของทุกคน
-                  ตอนปิดจอชั่วคราวเป็นฉากหลังลายโลโก้ กด "สร้างลิงก์ใหม่" เพื่อยกเลิกลิงก์เดิม
-                </p>
               </>
             )}
             <label className="flex items-center justify-between gap-2 text-sm">

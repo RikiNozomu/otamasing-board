@@ -235,48 +235,65 @@ export function followScreen(editor: Editor) {
 const item = "flex h-10 w-full cursor-pointer items-center px-3 text-left text-sm text-ink hover:bg-band disabled:cursor-default disabled:opacity-40";
 
 /**
- * In the board's top-left bar, for whoever may change screens: "จอ" opens this page's screen menu, and the button
- * beside it puts the presentation on this page's screen, or pauses it when it is already on.
+ * In the board's top-left bar, for whoever may change screens: "จอ" opens this page's screen menu, and a number for
+ * each page puts the presentation on that page's screen, or pauses it when it is already on.
  */
 export function ScreenButton({ className }: { className: string }) {
   const editor = useEditor();
   const readonly = useReadonly();
   const canFrame = useValue("can frame", () => $canFrame.get(), []);
   const screen = useValue("page screen", () => pageScreen(editor), [editor]);
-  const live = useValue("live screen", () => liveScreen(editor), [editor]);
+  const pages = useValue(
+    "page screens",
+    () => {
+      const live = liveScreen(editor);
+      const current = editor.getCurrentPageId();
+      return editor.getPages().map((p, i) => {
+        const s = pageScreen(editor, p.id);
+        const state = !s ? "none" : live?.screen.id === s.id ? (live.on ? "on" : "off") : "idle";
+        return { id: p.id, n: i + 1, name: p.name, screen: s, state, current: p.id === current } as const;
+      });
+    },
+    [editor],
+  );
   const [open, setOpen] = useState(false);
   if (readonly || !canFrame) return null;
   const run = (fn: () => void) => () => {
     fn();
     setOpen(false);
   };
-  const here = !!screen && live?.screen.id === screen.id;
-  const state = !screen ? "none" : here ? (live!.on ? "on" : "off") : "idle";
-  const SHOW_BUTTON = {
-    none: ["นำเสนอ", "หน้านี้ยังไม่มีจอ วาดจอด้วยเครื่องมือจอที่แถบเครื่องมือ"],
-    idle: ["นำเสนอ", "นำเสนอจอของหน้านี้"],
-    on: ["กำลังนำเสนอ", "กำลังนำเสนอจอนี้ กดเพื่อปิดจอชั่วคราว"],
-    off: ["ปิดจอชั่วคราว", "ปิดจอชั่วคราวอยู่ (หน้านำเสนอเป็นฉากหลัง) กดเพื่อนำเสนอต่อ"],
+  const TITLE = {
+    none: (n: number) => `หน้า ${n} ยังไม่มีจอ`,
+    idle: (n: number) => `นำเสนอจอหน้า ${n}`,
+    on: (n: number) => `กำลังนำเสนอจอหน้า ${n} กดเพื่อปิดจอชั่วคราว`,
+    off: (n: number) => `จอหน้า ${n} ปิดชั่วคราวอยู่ (หน้านำเสนอเป็นฉากหลัง) กดเพื่อนำเสนอต่อ`,
   } as const;
-  const [text, title] = SHOW_BUTTON[state];
   return (
     <>
       <button type="button" className={className} data-on={open} aria-expanded={open} title="จอนำเสนอของหน้านี้" aria-label="จอ" onClick={() => setOpen(!open)}>
         <span className="font-display text-base font-semibold">จอ</span>
       </button>
-      <button
-        type="button"
-        className={`${className} grid-flow-col gap-1.5 whitespace-nowrap data-[state=off]:bg-band data-[state=on]:bg-navy data-[state=on]:text-white`}
-        data-state={state}
-        aria-pressed={state === "on"}
-        disabled={!screen}
-        title={title}
-        aria-label={title}
-        onClick={() => screen && toggleShow(editor, screen)}
-      >
-        <span aria-hidden="true" className={`size-2 rounded-full ${state === "on" ? "bg-brand-yellow" : "bg-ink-muted"}`} />
-        <span className="font-display text-base font-semibold">{text}</span>
-      </button>
+      {pages.map((p) => {
+        const title = `${TITLE[p.state](p.n)} (${p.name})`;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            className={`${className} relative data-[state=off]:bg-band data-[state=on]:bg-navy data-[state=on]:text-white`}
+            data-state={p.state}
+            aria-pressed={p.state === "on"}
+            disabled={!p.screen}
+            title={title}
+            aria-label={title}
+            onClick={() => p.screen && toggleShow(editor, p.screen)}
+          >
+            <span className={`font-display text-base ${p.current ? "font-bold underline underline-offset-4" : "font-semibold"}`}>{p.n}</span>
+            {p.state !== "none" && p.state !== "idle" && (
+              <span aria-hidden="true" className={`absolute top-1 right-1 size-1.5 rounded-full ${p.state === "on" ? "bg-brand-yellow" : "bg-ink-muted"}`} />
+            )}
+          </button>
+        );
+      })}
       {open && (
         <div role="menu" aria-label="จอนำเสนอของหน้านี้" className="absolute top-full left-0 mt-1 w-60 border border-band-alt bg-background py-1 shadow-md">
           {!screen ? (

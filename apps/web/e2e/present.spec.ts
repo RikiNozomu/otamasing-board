@@ -96,7 +96,7 @@ test("the owner draws screens, puts one on air or pauses it, and the presentatio
   await expect(viewer.getByRole("alert")).toContainText("ลิงก์นำเสนอนี้ใช้ไม่ได้");
 });
 
-test("each page has its own screen, and the one on air is the one picked", async ({ browser, isMobile }) => {
+test("each page has its own screen, and a page number beside the screen menu puts it on air or pauses it", async ({ browser, isMobile }) => {
   test.skip(isMobile, "the desktop run covers the screen menu");
   const owner = await newUser(browser);
   await createRoom(owner.page, "Two pages");
@@ -110,7 +110,7 @@ test("each page has its own screen, and the one on air is the one picked", async
   await owner.page.getByTestId("page-menu.create").click();
   await owner.page.keyboard.press("Escape");
   await expect(owner.page.locator('.tl-shape[data-shape-type="screen"]')).toHaveCount(0);
-  await expect(owner.page.getByRole("button", { name: /หน้านี้ยังไม่มีจอ/ })).toBeDisabled();
+  await expect(owner.page.getByRole("button", { name: /^หน้า 2 ยังไม่มีจอ/ })).toBeDisabled();
 
   // This page's own screen, from the "จอ" menu; it is not on air until picked.
   await owner.page.getByRole("button", { name: "จอ", exact: true }).click();
@@ -122,8 +122,9 @@ test("each page has its own screen, and the one on air is the one picked", async
   await owner.page.mouse.up();
   await owner.page.keyboard.press("Escape");
   await expect(owner.page.getByText("จอนำเสนอ", { exact: true })).toBeVisible();
-  await owner.page.getByRole("button", { name: "นำเสนอจอของหน้านี้" }).click();
+  await owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 2/ }).click();
   await expect(owner.page.getByText("จอนำเสนอ · กำลังนำเสนอ")).toBeVisible();
+  await expect(owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 1/ })).toBeVisible();
 
   // The server kept it: after a reload the first page's screen is off the air.
   await owner.page.reload();
@@ -131,5 +132,11 @@ test("each page has its own screen, and the one on air is the one picked", async
   await owner.page.locator(".tlui-page-menu__trigger").click();
   await owner.page.locator(".tlui-page-menu__item").filter({ hasText: first.trim() }).first().click();
   await expect(owner.page.getByText("จอนำเสนอ", { exact: true })).toBeVisible();
-  await expect(owner.page.getByRole("button", { name: "นำเสนอจอของหน้านี้" })).toBeVisible();
+  await expect(owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 1/ })).toBeVisible();
+  // Any page's screen goes on air from its number, without leaving this page.
+  await owner.page.getByRole("button", { name: /^กำลังนำเสนอจอหน้า 2/ }).click();
+  await expect(owner.page.getByRole("button", { name: /^จอหน้า 2 ปิดชั่วคราวอยู่/ })).toBeVisible();
+  await owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 1/ }).click();
+  await expect(owner.page.getByText("จอนำเสนอ · กำลังนำเสนอ")).toBeVisible();
+  await expect(owner.page.getByRole("button", { name: /^นำเสนอจอหน้า 2/ })).toBeVisible();
 });
