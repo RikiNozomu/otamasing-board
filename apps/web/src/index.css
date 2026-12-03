@@ -149,3 +149,18 @@
   a:hover { color: var(--link-hover); }
   html, * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--band); }
 }
+
+/* Page numbers before page names, matching the presentation's page buttons. The list is in page order;
+   the trigger gets its number from --page-n, set by the board's top-left bar. */
+.tlui-page-menu__list__content { counter-reset: page; }
+.tlui-page-menu__item { counter-increment: page; }
+.tlui-page-menu__item__button > .tlui-button__label::before { content: counter(page); }
+.tlui-page-menu__trigger > .tlui-button__label::before { content: var(--page-n, none); }
+.tlui-page-menu__item__button > .tlui-button__label::before,
+.tlui-page-menu__trigger > .tlui-button__label::before {
+  display: inline-block;
+  min-width: 1.25em;
+  margin-inline-end: 0.5em;
+  font-family: var(--font-display, inherit);
+  font-weight: 700;
+}
