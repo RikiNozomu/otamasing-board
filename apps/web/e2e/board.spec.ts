@@ -156,7 +156,8 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await expect(picker.getByLabel("ระยะ")).toHaveValue("turf:2400");
   await picker.getByRole("button", { name: "วางสนาม" }).click();
   for (const page of [owner.page, guest.page]) {
-    await expect(page.locator(".tl-shape").getByText("ปล่อยตัว 2400")).toBeAttached();
+    await expect(page.locator(".tl-shape").getByText("ปล่อยตัว", { exact: true })).toBeAttached();
+    await expect(page.locator(".tl-shape").getByText("Japan Cup", { exact: true })).toBeAttached(); // the race's name in the infield
     await expect(page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." })).toBeVisible();
   }
   await expect(owner.page.getByRole("button", { name: /ปลดล็อกทั้งหมด/ })).toHaveCount(0); // the course is not "locked by someone"
@@ -183,7 +184,7 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await expect(guest.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
 
   await owner.page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." }).click();
-  await picker.getByLabel("สนาม").selectOption("nakayama");
+  await picker.getByLabel(/^สนาม/).selectOption("nakayama");
   // Only the races the venue runs are offered, with the loop where it has two.
   await expect(picker.getByLabel("ระยะ").locator("option", { hasText: "หญ้า 2400 ม." })).toHaveCount(0);
   await picker.getByLabel("ระยะ").selectOption({ label: "หญ้า 2500 ม. วงใน" });
@@ -195,13 +196,19 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
   await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" })).toBeVisible();
 
-  // Hiding the unused loops leaves just the outer turf loop (2600 starts on it, no chute).
-  const bands = guest.page.locator('.tl-shape[data-shape-type="course"] g[opacity] > path');
-  await expect.poll(() => bands.count()).toBeGreaterThan(2);
+  // Each part of the map switches off and on at once, for everyone.
+  const course = guest.page.locator('.tl-shape[data-shape-type="course"]');
   await owner.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" }).click();
-  await picker.getByLabel("ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้").check();
-  await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
-  await expect(bands).toHaveCount(1);
+  await expect(course.getByText("เส้นชัย", { exact: true })).toBeAttached();
+  await picker.getByLabel("เส้นชัย").uncheck();
+  await expect(course.getByText("เส้นชัย", { exact: true })).toHaveCount(0);
+  await expect(course.locator("path[marker-end]")).toHaveCount(1);
+  await picker.getByLabel("เส้นเหลือง").uncheck();
+  await expect(course.locator("path[marker-end]")).toHaveCount(0);
+  await picker.getByLabel("ข้อความกลางสนาม").uncheck();
+  await expect(course.getByText("Nakayama", { exact: true })).toHaveCount(0);
+  await picker.getByLabel("ข้อความกลางสนาม").check();
+  await expect(course.getByText("Nakayama", { exact: true })).toBeAttached();
 });
 
 const RACE_FILE = {
@@ -287,9 +294,9 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
   expect(tag.x + tag.width).toBeLessThan(disc.x);
   await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
-  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
-  // Horses start at twice their to-scale size; one slider resizes every horse on the page, labels with them.
-  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "18px");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "120px");
+  // Placing the race's course makes the horses ten times to scale (four fill the band); one slider resizes every horse on the page, labels with them.
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "90px");
   await panel.getByLabel(/ขนาดม้า/).fill("100");
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "9px");
   await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");

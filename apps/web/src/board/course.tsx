@@ -2,15 +2,12 @@ import {
   chuteFor,
   loopSpot,
   RACE_PRESETS,
-  markLabels,
   raceLayout,
   type Spot,
-  SURFACE_ON_TOP,
   type Surface,
   type Track,
   trackFor,
   type Venue,
-  trackWidth,
   venueById,
   VENUES,
 } from "@board/shared/courses";
@@ -28,12 +25,26 @@ import {
   useValue,
   Vec,
 } from "tldraw";
-import { Button, Field } from "../components/ui";
+import { Button, Field, Input } from "../components/ui";
 
 declare module "tldraw" {
   interface TLGlobalShapePropsMap {
-    /** `track`: the loop picked by hand (a track id); without it the distance picks one. `hideUnused`: draw only the race's own track and chute. */
-    course: { venue: string; surface: string; distance: number; track?: string; hideUnused?: boolean };
+    /**
+     * `track`: the loop picked by hand (a track id); without it the distance picks one. `name`: the race, in the infield. `hide*`:
+     * parts switched off. `hideUnused` is no longer used (only the race's own track is drawn) but boards saved with it still load.
+     */
+    course: {
+      venue: string;
+      surface: string;
+      distance: number;
+      track?: string;
+      hideUnused?: boolean;
+      name?: string;
+      hidePath?: boolean;
+      hideText?: boolean;
+      hideStart?: boolean;
+      hidePost?: boolean;
+    };
   }
 }
 export type CourseShape = TLShape<"course">;
@@ -41,7 +52,6 @@ export type CourseShape = TLShape<"course">;
 /** Pixels per metre on the board: big enough that horse tokens at their real spacing fit across a track. `K` scales lines and labels. */
 const SCALE = 8;
 const K = SCALE / 2;
-const MARGIN = 40 * K;
 export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
 const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
 /**
@@ -50,6 +60,8 @@ const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
  */
 export const STALL = 10;
 export const STAGGER = 11;
+/** A horse's disc in page pixels at 1x (to scale). */
+export const HORSE_PX = 9;
 /** Largest horse size, as a multiple of the to-scale disc. */
 export const MAX_HORSE_SIZE = 50;
 /** The page's horse size, from its meta: a multiple of the to-scale disc. Default 2x, so numbers are readable. */
@@ -57,7 +69,29 @@ export function horseScale(editor: Editor) {
   const v = editor.getCurrentPage().meta.horseSize;
   return typeof v === "number" && v >= 0.5 && v <= MAX_HORSE_SIZE ? v : 2;
 }
+/** Resize every horse on the page round its own centre, and set the size for new ones. The caller marks the undo step. */
+export function setHorseSize(editor: Editor, horseSize: number) {
+  const page = editor.getCurrentPage();
+  const size = HORSE_PX * horseSize;
+  editor.run(
+    () => {
+      editor.updatePage({ id: page.id, meta: { ...page.meta, horseSize } });
+      editor.updateShapes(
+        editor
+          .getCurrentPageShapes()
+          .filter((h) => h.type === "horse")
+          .map((h) => ({ id: h.id, type: "horse" as const, x: h.x + (h.props.size - size) / 2, y: h.y + (h.props.size - size) / 2, props: { size } })),
+      );
+    },
+    { ignoreShapeLock: true },
+  );
+}
+
+/** The band's width in metres: four horses abreast at TV_HORSES times to scale, whatever the real track's width. */
+const TV_BAND = 46;
+const TV_HORSES = 10;
 const NAVY = "#0A056B";
+const YELLOW = "#FFED0D";
 const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
 
 /** The middle of a track's loop. */
@@ -87,28 +121,27 @@ function frameOf(p: CourseShape["props"]) {
   const venue = venueById(p.venue);
   if (!venue) return;
   const track = courseTrack(venue, p);
-  let turn = 0;
-  if (track) {
-    // Lay the home straight flat across the page, the infield above it, so the finish runs along the bottom.
-    const [a, b] = [loopSpot(track, -track.homestretch), loopSpot(track, 0)];
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const [nx, ny] = outward({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dx: (b.x - a.x) / len, dy: (b.y - a.y) / len }, middle(track));
-    turn = -Math.PI / 2 - Math.atan2(ny, nx);
-  }
+  if (!track) return;
+  // Lay the home straight flat across the page, the infield above it, so the finish runs along the bottom.
+  const [a, b] = [loopSpot(track, -track.homestretch), loopSpot(track, 0)];
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const [nx, ny] = outward({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dx: (b.x - a.x) / len, dy: (b.y - a.y) / len }, middle(track));
+  const turn = -Math.PI / 2 - Math.atan2(ny, nx);
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const rot = (x: number, y: number): [number, number] => [x * c - y * s, x * s + y * c];
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const t of venue.tracks)
-    for (const [x, y] of [t.line, ...(t.chutes ?? []).map((c) => c.line)].flat().map(([x, y]) => rot(x, y)))
-      [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)];
+  const margin = (TV_BAND / 2) * SCALE + 40 * K;
+  const lines = [track.line, chuteFor(track, p.distance)?.chute.line ?? []];
+  for (const [x, y] of lines.flat().map(([x, y]) => rot(x, y)))
+    [minX, minY, maxX, maxY] = [Math.min(minX, x), Math.min(minY, y), Math.max(maxX, x), Math.max(maxY, y)];
   return {
     venue,
     track,
-    w: (maxX - minX) * SCALE + MARGIN * 2,
-    h: (maxY - minY) * SCALE + MARGIN * 2,
+    w: (maxX - minX) * SCALE + margin * 2,
+    h: (maxY - minY) * SCALE + margin * 2,
     px: (x: number, y: number): [number, number] => {
       const [rx, ry] = rot(x, y);
-      return [(rx - minX) * SCALE + MARGIN, (maxY - ry) * SCALE + MARGIN];
+      return [(rx - minX) * SCALE + margin, (maxY - ry) * SCALE + margin];
     },
   };
 }
@@ -135,113 +168,126 @@ function runsAt(venue: Venue) {
     .sort((a, b) => a.track.surface.localeCompare(b.track.surface, "en", { sensitivity: "base" }) * -1 || a.distance - b.distance || a.label.localeCompare(b.label));
 }
 
-/** Just the tracks, the finish, the start and a thin dashed line every 200 m. */
-function CourseSvg({ shape }: { shape: CourseShape }) {
-  const editor = useEditor();
-  const frame = frameOf(shape.props);
-  if (!frame) return null;
-  const { venue, track, px } = frame;
-  const layout = track && raceLayout(track, shape.props.distance);
-  const mid = track ? middle(track) : ([0, 0] as [number, number]);
+/** Round off the corners a surveyed line leaves (Chaikin's corner cutting); an open line keeps its ends. */
+function smooth(points: [number, number][], closedLoop: boolean, rounds = 3) {
+  let p = points;
+  for (let r = 0; r < rounds; r++) {
+    const pairs = closedLoop ? p.map((a, i) => [a, p[(i + 1) % p.length]!] as const) : p.slice(1).map((b, i) => [p[i]!, b] as const);
+    const cut = pairs.flatMap(([a, b]): [number, number][] => [
+      [a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25],
+      [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75],
+    ]);
+    p = closedLoop ? cut : [p[0]!, ...cut, p[p.length - 1]!];
+  }
+  return p;
+}
 
-  // Every track at its real width, the race's on top; `edge` is its half width in metres.
-  const bandPx = (t: Track) => trackWidth(venue, t) * SCALE;
-  const edge = track ? bandPx(track) / 2 / SCALE : 0;
-  const across = (sp: Spot, from: number, to: number) => {
-    const [nx, ny] = outward(sp, mid);
-    return { a: px(sp.x + nx * from, sp.y + ny * from), b: px(sp.x + nx * to, sp.y + ny * to) };
-  };
-  const bar = (sp: Spot, width: number, dash?: string) => {
-    const { a, b } = across(sp, -edge, edge);
-    return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={NAVY} strokeWidth={width} strokeDasharray={dash} />;
-  };
-  // Labels sit just outside the track and stay upright when the board turns, like the horses' names.
-  // The shape's own render skips rotation-only changes, so follow the turn from the store.
+/**
+ * The race the way a TV studio's magnet board shows it: only the race's own track (and its chute), in the track's own shape but as a
+ * wide flat band, one yellow line from the start to the post that drifts from the outside in so its passes never meet, and the race in
+ * big letters in the infield.
+ */
+function CourseSvg({ shape, frame }: { shape: CourseShape; frame: NonNullable<ReturnType<typeof frameOf>> }) {
+  const editor = useEditor();
+  // Labels stay upright when the board turns; the shape's own render skips rotation-only changes, so follow the turn from the store.
   const turn = useValue("course turn", () => editor.getShape(shape.id)?.rotation ?? 0, [editor, shape.id]);
+  const { venue, track, px } = frame;
+  const { distance, name, hidePath, hideText, hideStart, hidePost } = shape.props;
   const upright = (-turn * 180) / Math.PI;
-  const label = (sp: Spot, text: string, size: number) => {
-    const { a } = across(sp, edge + size / SCALE, 0);
+  const layout = raceLayout(track, distance);
+  const mid = middle(track);
+  const half = TV_BAND / 2;
+  const band = TV_BAND * SCALE;
+  const chute = chuteFor(track, distance)?.chute;
+  const loop = smooth(track.line.map(([x, y]) => px(x, y)), true);
+  const clip = `${shape.id.replace(/\W/g, "-")}-infield`;
+
+  // The running line: the race's path, each point moved across the band from 30 % outside to 25 % inside as the race goes on.
+  const path = layout.path.flat();
+  const at = path.reduce<number[]>((acc, p, i) => [...acc, i ? acc[i - 1]! + Math.hypot(p[0] - path[i - 1]![0], p[1] - path[i - 1]![1]) : 0], []);
+  const total = at[at.length - 1] || 1;
+  const line = path.map(([x, y], i) => {
+    const [a, b] = [path[Math.max(0, i - 1)]!, path[Math.min(path.length - 1, i + 1)]!];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [nx, ny] = outward({ x, y, dx: (b[0] - a[0]) / len, dy: (b[1] - a[1]) / len }, mid);
+    const out = TV_BAND * (0.3 - (0.55 * at[i]!) / total);
+    return px(x + nx * out, y + ny * out);
+  });
+
+  const across = (sp: Spot, colour: string, width: number) => {
+    const [nx, ny] = outward(sp, mid);
+    const [a, b] = [px(sp.x - nx * half, sp.y - ny * half), px(sp.x + nx * half, sp.y + ny * half)];
+    return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={colour} strokeWidth={width} />;
+  };
+  const tag = (sp: Spot, text: string) => {
+    const [nx, ny] = outward(sp, mid);
+    const size = 25 * K;
+    const [x, y] = px(sp.x + nx * (half + size / SCALE), sp.y + ny * (half + size / SCALE));
     return (
-      <text x={a[0]} y={a[1]} transform={`rotate(${upright} ${a[0]} ${a[1]})`} fontSize={size} fontFamily={FONT} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill={NAVY} stroke="#FFFFFF" strokeWidth={size / 4} paintOrder="stroke">
+      <text x={x} y={y} transform={`rotate(${upright} ${x} ${y})`} fontSize={size} fontFamily={FONT} fontWeight={800} textAnchor="middle" dominantBaseline="central" fill={NAVY} stroke="#FFFFFF" strokeWidth={size / 4} paintOrder="stroke">
         {text}
       </text>
     );
   };
-  const used = shape.props.hideUnused && track ? chuteFor(track, shape.props.distance)?.chute : undefined;
-  const shownTracks = shape.props.hideUnused && track ? [track] : venue.tracks;
-  // One layer per surface, see-through as a whole, so where loops and chutes of a surface share ground they read as one track.
-  // Where turf and dirt cross, the top surface hides the one below instead of the two mixing.
-  const top: Surface = SURFACE_ON_TOP[venue.id] ?? (track?.surface === "Turf" ? "Turf" : "Dirt");
-  const surfaces: Surface[] = top === "Turf" ? ["Dirt", "Turf"] : ["Turf", "Dirt"];
-  // `own`: a chute of the top surface off a loop of the other one (Hanshin dirt 1400 starts on turf): where it runs into
-  // its loop, the loop shows, so it neither covers that loop nor shows over it.
-  const pieces = shownTracks.flatMap((t) => [
-    { key: t.id, surface: t.surface, width: bandPx(t), d: svgPath(t.line.map(([x, y]) => px(x, y))) + "Z", own: undefined as string | undefined },
-    ...(t.chutes ?? [])
-      .filter((c) => !shape.props.hideUnused || c === used)
-      .map((c, i) => {
-        const surface = c.surface ?? t.surface;
-        return { key: `${t.id}-${i}`, surface, width: bandPx(t), d: svgPath(c.line.map(([x, y]) => px(x, y))), own: surface === top && surface !== t.surface ? t.id : undefined };
-      }),
-  ]);
-  const maskId = (what: string) => `${shape.id.replace(/\W/g, "-")}-${what}`;
-  const hide = (what: string, cover: typeof pieces) => (
-    <mask key={what} id={maskId(what)} maskUnits="userSpaceOnUse" x={0} y={0} width={frame.w} height={frame.h}>
-      <rect width={frame.w} height={frame.h} fill="#FFFFFF" />
-      <g stroke="#000000" fill="none" strokeLinejoin="round" strokeLinecap="round">
-        {cover.map((p) => (
-          <path key={p.key} d={p.d} strokeWidth={p.width} />
-        ))}
-      </g>
-    </mask>
-  );
-  const owners = [...new Set(pieces.flatMap((p) => p.own ?? []))];
+
+  // The race in the infield, as big as the infield allows.
+  const xs = loop.map((p) => p[0]);
+  const ys = loop.map((p) => p[1]);
+  const [w, h] = [Math.max(...xs) - Math.min(...xs) - band, Math.max(...ys) - Math.min(...ys) - band];
+  const lines = [name?.trim(), venue.name, `${SURFACE_TH[track.surface]} ${distance} ม.`].filter((t): t is string => !!t);
+  const longest = Math.max(...lines.map((t) => t.length));
+  const big = Math.max(8 * K, Math.min(Math.max(w, h) * 0.06, (Math.max(w, h) * 0.75) / (0.45 * longest), Math.min(w, h) / (lines.length * 1.4)));
+  const [cx, cy] = px(...mid);
+
   return (
     <SVGContainer>
-      {hide("under", pieces.filter((p) => p.surface === top && !p.own))}
-      {owners.map((id) => hide(`off-${id}`, pieces.filter((p) => p.key === id)))}
-      {surfaces.map((sf) => (
-        <g key={sf} opacity={0.35} stroke={BAND[sf]} fill="none" strokeLinejoin="round" strokeLinecap="round" mask={sf === top ? undefined : `url(#${maskId("under")})`}>
-          {pieces.filter((p) => p.surface === sf).map((p) => (
-            <path key={p.key} d={p.d} strokeWidth={p.width} mask={p.own && `url(#${maskId(`off-${p.own}`)})`} />
-          ))}
-        </g>
-      ))}
-      {layout && (
-        <>
-          {layout.marks.map(({ remaining, spot }) => (
-            <g key={remaining}>{bar(spot, 1 * K, `${6 * K} ${4 * K}`)}</g>
-          ))}
-          {markLabels(layout).map(({ text, spot }) => (
-            <g key={text}>{label(spot, text, 14 * K)}</g>
-          ))}
-          {bar(layout.post, 1.5 * K)}
-          {label(layout.post, "เส้นชัย", 18 * K)}
-          {bar(layout.start, 1.5 * K)}
-          <Arrow from={layout.start} px={px} />
-          {label(layout.start, `ปล่อยตัว ${shape.props.distance}`, 18 * K)}
-        </>
+      <defs>
+        <clipPath id={clip}>
+          <path d={svgPath(loop) + "Z"} />
+        </clipPath>
+        <marker id={`${clip}-arrow`} viewBox="0 0 10 10" refX={9} refY={5} markerWidth={4} markerHeight={4} orient="auto">
+          <path d="M0 0 L10 5 L0 10 Z" fill={YELLOW} />
+        </marker>
+      </defs>
+      <path d={svgPath(loop) + "Z"} fill="none" stroke={NAVY} strokeWidth={band + 17 * K} clipPath={`url(#${clip})`} />
+      {chute && <path d={svgPath(smooth(chute.line.map(([x, y]) => px(x, y)), false))} fill="none" stroke={BAND[chute.surface ?? track.surface]} strokeWidth={band} strokeLinejoin="round" />}
+      <path d={svgPath(loop) + "Z"} fill="none" stroke={BAND[track.surface]} strokeWidth={band} strokeLinejoin="round" />
+      {!hideStart && across(layout.start, "#FFFFFF", 5.5 * K)}
+      {!hidePost && across(layout.post, NAVY, 6.5 * K)}
+      {!hidePath && <path d={svgPath(smooth(line, false))} fill="none" stroke={YELLOW} strokeWidth={5 * K} strokeLinejoin="round" strokeLinecap="round" markerEnd={`url(#${clip}-arrow)`} />}
+      {!hideStart && tag(layout.start, "ปล่อยตัว")}
+      {!hidePost && tag(layout.post, "เส้นชัย")}
+      {!hideText && (
+      <g transform={`rotate(${upright} ${cx} ${cy})`} fontFamily={FONT} fontWeight={800} fill={NAVY} textAnchor="middle" dominantBaseline="central">
+        {lines.map((t, i) => (
+          <text key={t} x={cx} y={cy + (i - (lines.length - 1) / 2) * big * 1.15} fontSize={i === 0 && name?.trim() ? big : big * 0.8}>
+            {t}
+          </text>
+        ))}
+      </g>
       )}
-      <text x={MARGIN} y={frame.h - 8 * K} fontSize={10 * K} fontFamily={FONT} fill="#8A8FA8">
+      <text x={40 * K} y={frame.h - 8 * K} fontSize={10 * K} fontFamily={FONT} fill="#8A8FA8">
         © OpenStreetMap contributors
       </text>
     </SVGContainer>
   );
 }
 
-/** A small arrow head just after the start, pointing the way the race runs. */
-function Arrow({ from, px }: { from: Spot; px: (x: number, y: number) => [number, number] }) {
-  const tip = px(from.x + from.dx * 6, from.y + from.dy * 6);
-  const base = px(from.x + from.dx * 2, from.y + from.dy * 2);
-  const [ux, uy] = [tip[0] - base[0], tip[1] - base[1]];
-  const pts = [tip, [base[0] - uy * 0.5, base[1] + ux * 0.5], [base[0] + uy * 0.5, base[1] - ux * 0.5]];
-  return <polygon points={pts.map((p) => p.join(",")).join(" ")} fill={NAVY} />;
-}
-
 /** The course of the race being planned: a locked background picture at the back of the page. */
 export class CourseShapeUtil extends ShapeUtil<CourseShape> {
   static override type = "course" as const;
-  static override props = { venue: T.string, surface: T.string, distance: T.positiveNumber, track: T.string.optional(), hideUnused: T.boolean.optional() };
+  static override props = {
+    venue: T.string,
+    surface: T.string,
+    distance: T.positiveNumber,
+    track: T.string.optional(),
+    hideUnused: T.boolean.optional(),
+    name: T.string.optional(),
+    hidePath: T.boolean.optional(),
+    hideText: T.boolean.optional(),
+    hideStart: T.boolean.optional(),
+    hidePost: T.boolean.optional(),
+  };
 
   getDefaultProps(): CourseShape["props"] {
     return { venue: "tokyo", surface: "Turf", distance: 2400 };
@@ -260,7 +306,8 @@ export class CourseShapeUtil extends ShapeUtil<CourseShape> {
     return true;
   }
   component(shape: CourseShape) {
-    return <CourseSvg shape={shape} />;
+    const frame = frameOf(shape.props);
+    return frame ? <CourseSvg shape={shape} frame={frame} /> : null;
   }
   getIndicatorPath(shape: CourseShape) {
     const { w, h } = this.getGeometry(shape).bounds;
@@ -291,6 +338,8 @@ export function placeCourse(editor: Editor, props: CourseShape["props"]) {
     },
     { ignoreShapeLock: true },
   );
+  // A TV board's band is four horses wide at TV_HORSES; smaller horses would be lost on it.
+  if (horseScale(editor) < TV_HORSES) setHorseSize(editor, TV_HORSES);
   if (!old) editor.zoomToBounds(editor.getShapePageBounds(pageCourse(editor)!)!, { animation: { duration: 300 }, inset: 40 });
 }
 
@@ -303,15 +352,18 @@ export function startGate(editor: Editor, count: number): Vec[] | undefined {
   const frame = course && frameOf(course.props);
   const track = frame?.track;
   if (!course || !track) return;
-  const { start } = raceLayout(track, course.props.distance);
-  const [nx, ny] = outward(start, middle(track));
+  const { distance } = course.props;
+  const { spotAt } = raceLayout(track, distance);
   const { px } = frame;
   const toPage = editor.getShapePageTransform(course);
+  // Four abreast across the band, stall 1 on the inside, rows after the start, every other lane half a horse further on.
+  const size = (HORSE_PX * horseScale(editor)) / SCALE;
   return Array.from({ length: count }, (_, i) => {
-    const m = ((i - (count - 1) / 2) * STALL) / SCALE;
-    // Staggered: odd stalls (1, 3, ...) a disc ahead of even ones, so neighbours don't overlap.
-    const f = ((i % 2 ? -0.5 : 0.5) * STAGGER * horseScale(editor)) / SCALE;
-    return Vec.From(toPage.applyToPoint(Vec.FromArray(px(start.x + nx * m + start.dx * f, start.y + ny * m + start.dy * f))));
+    const [row, lane] = [Math.floor(i / 4), i % 4];
+    const sp = spotAt(Math.max(0, distance - (row + 0.6 + (lane % 2) * 0.5) * size * 1.15));
+    const [ox, oy] = outward(sp, middle(track));
+    const m = ((lane - 1.5) * TV_BAND) / 4;
+    return Vec.From(toPage.applyToPoint(Vec.FromArray(px(sp.x + ox * m, sp.y + oy * m))));
   });
 }
 
@@ -437,6 +489,14 @@ export function CourseBar() {
   );
 }
 
+type Hide = Pick<Required<CourseShape["props"]>, "hidePath" | "hideText" | "hideStart" | "hidePost">;
+const PARTS: [keyof Hide, string][] = [
+  ["hidePath", "เส้นเหลือง"],
+  ["hideText", "ข้อความกลางสนาม"],
+  ["hideStart", "จุดปล่อยตัว"],
+  ["hidePost", "เส้นชัย"],
+];
+
 const select = "h-10 w-full border border-band-alt bg-background px-2 text-base text-ink focus:border-royal";
 
 function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onDone: () => void }) {
@@ -449,7 +509,17 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
   const venue = venueById(venueId)!;
   const runs = runsAt(venue);
   const shown = runs.find((r) => r.value === run) ?? runs[0]!;
-  const [hideUnused, setHideUnused] = useState(current?.hideUnused ?? false);
+  const [name, setName] = useState(current?.name ?? "");
+  const [hide, setHide] = useState<Hide>(() => Object.fromEntries(PARTS.map(([k]) => [k, current?.[k] ?? false])) as Hide);
+
+  /** A part switched on or off shows at once on a placed course; a new course takes the switches when placed. */
+  function toggle(key: keyof Hide, off: boolean) {
+    setHide((h) => ({ ...h, [key]: off }));
+    const old = pageCourse(editor);
+    if (!old) return;
+    editor.markHistoryStoppingPoint("course part");
+    editor.run(() => editor.updateShape({ id: old.id, type: "course", props: { [key]: off } }), { ignoreShapeLock: true });
+  }
 
   function pickRace(name: string) {
     const p = RACE_PRESETS.find((r) => r.name === name);
@@ -457,10 +527,18 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
     if (!p || !v) return;
     setVenueId(p.venue);
     setRun(`${trackFor(v, p.surface, p.distance)?.id}:${p.distance}`);
+    setName(p.name);
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    placeCourse(editor, { venue: venueId, surface: shown.track.surface, distance: shown.distance, track: shown.track.id, hideUnused });
+    placeCourse(editor, {
+      venue: venueId,
+      surface: shown.track.surface,
+      distance: shown.distance,
+      track: shown.track.id,
+      name: name.trim(),
+      ...hide,
+    });
     onDone();
   }
 
@@ -496,10 +574,18 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
           ))}
         </select>
       </Field>
-      <label className="flex items-center gap-2 text-sm text-ink">
-        <input type="checkbox" checked={hideUnused} onChange={(e) => setHideUnused(e.currentTarget.checked)} className="accent-royal" />
-        ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้
-      </label>
+      <Field label="ชื่อเรส (กลางสนาม)">
+        <Input value={name} maxLength={60} onChange={(e) => setName(e.currentTarget.value)} />
+      </Field>
+      <fieldset className="grid grid-cols-2 gap-2 text-sm text-ink">
+        <legend className="mb-1">แสดงบนแผนที่</legend>
+        {PARTS.map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2">
+            <input type="checkbox" checked={!hide[key]} onChange={(e) => toggle(key, !e.currentTarget.checked)} className="accent-royal" />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       <div className="flex gap-2">
         <Button type="submit">
           {current ? "เปลี่ยนสนาม" : "วางสนาม"}
