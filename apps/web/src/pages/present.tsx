@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import { type Editor, type TLShape, Tldraw, useValue } from "tldraw";
 import "tldraw/tldraw.css";
 import { CAMERA } from "../board/board";
-import { $watching } from "../board/horse";
+import { $watching, HorseLabels } from "../board/horse";
 import { followScreen, liveScreen } from "../board/screen";
 import { boardShapeUtils } from "../board/shapes";
 import { syncBoard } from "../board/sync";
@@ -12,6 +12,7 @@ import { Backdrop } from "../components/backdrop";
 const KICKED = "เจ้าของห้องเปลี่ยนลิงก์นำเสนอแล้ว";
 // Module constants: new ones each render would make tldraw build a new editor (and loop on setEditor).
 const PRESENT_CAMERA = { ...CAMERA, isLocked: true };
+const PRESENT_COMPONENTS = { OnTheCanvas: HorseLabels };
 const hideScreens = (s: TLShape) => (s.type === "screen" ? "hidden" : "inherit");
 
 /**
@@ -42,6 +43,7 @@ export function PresentPage() {
       <Tldraw
         licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
         hideUi
+        components={PRESENT_COMPONENTS}
         shapeUtils={boardShapeUtils}
         cameraOptions={PRESENT_CAMERA}
         getShapeVisibility={hideScreens}

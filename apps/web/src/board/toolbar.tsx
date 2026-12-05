@@ -18,7 +18,7 @@ import {
   useValue,
 } from "tldraw";
 import { CourseBar } from "./course";
-import { HorseButton } from "./horse";
+import { HorseButton, HorseLabels } from "./horse";
 import { $canFrame, ScreenButton, ScreenPanel } from "./screen";
 import { isHex, nextColors, type ShapeColors } from "./shapes";
 
@@ -313,4 +313,5 @@ export const boardComponents: TLComponents = {
   DebugPanel: null,
   Minimap: null,
   KeyboardShortcutsDialog: null,
+  OnTheCanvas: HorseLabels,
 };

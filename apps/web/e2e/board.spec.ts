@@ -249,7 +249,7 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   for (const page of [owner.page, guest.page]) {
     await expect(page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." })).toBeVisible();
     await expect(page.locator("[data-horse]")).toHaveCount(3);
-    await expect(page.locator(".tl-shape").getByText("Masquerade Ball")).toBeAttached(); // the guest's camera may be elsewhere
+    await expect(page.locator("[data-horse-label]").getByText("Masquerade Ball")).toBeAttached(); // the guest's camera may be elsewhere
   }
   await expect(panel.getByRole("list", { name: "รายชื่อม้า" }).getByRole("listitem")).toHaveText([/Calandagan/, /Masquerade Ball/, /Croix du Nord/]);
 
@@ -269,34 +269,34 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("background-color", "rgb(123, 63, 191)");
 
   // Names only by default; then jockeys with flags, then jockeys alone.
-  await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toHaveCount(0);
-  await expect(guest.page.locator(".tl-shape img")).toHaveCount(0);
+  await expect(guest.page.locator("[data-horse-label]").getByText("Mickael Barzalona")).toHaveCount(0);
+  await expect(guest.page.locator("[data-horse-label] img")).toHaveCount(0);
   await panel.getByRole("checkbox", { name: "จ็อกกี้" }).check();
   await panel.getByRole("checkbox", { name: "ธงชาติ" }).check();
   await panel.getByRole("checkbox", { name: "ชื่อม้า" }).uncheck();
-  await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
-  await expect(guest.page.locator(".tl-shape").getByText("Mickael Barzalona")).toBeAttached();
-  await expect(guest.page.locator(".tl-shape img")).toHaveCount(3);
+  await expect(guest.page.locator("[data-horse-label]").getByText("Calandagan")).toHaveCount(0);
+  await expect(guest.page.locator("[data-horse-label]").getByText("Mickael Barzalona")).toBeAttached();
+  await expect(guest.page.locator("[data-horse-label] img")).toHaveCount(3);
   await panel.getByLabel("ธงชาติ").uncheck();
-  await expect(guest.page.locator(".tl-shape img")).toHaveCount(0);
+  await expect(guest.page.locator("[data-horse-label] img")).toHaveCount(0);
   await panel.getByRole("checkbox", { name: "ชื่อม้า" }).check();
 
   // The label can sit on any side of the disc.
   await panel.getByRole("radio", { name: "ซ้าย" }).check();
   const disc = (await owner.page.locator('[data-horse="1"]').boundingBox())!;
-  const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
+  const tag = (await owner.page.locator("[data-horse-label]").getByText("Masquerade Ball").boundingBox())!;
   expect(tag.x + tag.width).toBeLessThan(disc.x);
   await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
-  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
+  await expect(guest.page.locator("[data-horse-label]").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
   // Horses start at twice their to-scale size; one slider resizes every horse on the page, labels with them.
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "18px");
   await panel.getByLabel(/ขนาดม้า/).fill("100");
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "9px");
-  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");
+  await expect(guest.page.locator("[data-horse-label]").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");
 
   // Labels off: the names leave the board but stay in the list.
   await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("off");
-  await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
+  await expect(guest.page.locator("[data-horse-label]").getByText("Calandagan")).toHaveCount(0);
 
   // Turning the board moves the horses with it but keeps them upright (the shape's transform has no rotation).
   const transform = () => owner.page.locator('.tl-shape:has([data-horse="3"])').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform));
@@ -365,7 +365,7 @@ test("horses grow up to ten times to scale, and a horse the coach points at or s
   const { presentToken } = (await (await page.request.get(`/api/rooms/${roomId}`)).json()) as { presentToken: string };
   const viewer = await (await browser.newContext()).newPage();
   await viewer.goto(`/p/${presentToken}`);
-  const name = viewer.locator(".tl-shape").getByText("Calandagan");
+  const name = viewer.locator("[data-horse-label]").getByText("Calandagan");
   await expect(viewer.locator('[data-horse="1"]')).toBeAttached();
   await expect(name).toHaveCount(0);
 
@@ -373,7 +373,7 @@ test("horses grow up to ten times to scale, and a horse the coach points at or s
   const board = (await page.getByTestId("board").boundingBox())!;
   const disc = (await page.locator('[data-horse="1"]').boundingBox())!;
   await page.mouse.move(disc.x + disc.width / 2, disc.y + disc.height / 2, { steps: 4 });
-  await expect(page.locator(".tl-shape").getByText("Calandagan")).toBeVisible();
+  await expect(page.locator("[data-horse-label]").getByText("Calandagan")).toBeVisible();
   await expect(name).toBeAttached();
   await page.mouse.move(board.x + board.width - 20, board.y + board.height - 20, { steps: 4 });
   await expect(name).toHaveCount(0);
@@ -384,4 +384,20 @@ test("horses grow up to ten times to scale, and a horse the coach points at or s
   await expect(name).toBeAttached();
   await page.keyboard.press("Escape");
   await expect(name).toHaveCount(0);
+
+  await page.getByRole("button", { name: "ม้า", exact: true }).click();
+  await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("on");
+  await panel.getByLabel(/ขนาดม้า/).fill("1000");
+  await page.getByRole("button", { name: "ม้า", exact: true }).click();
+  // At this size the discs at the gate overlap the names beside them, but every name stays on top of every disc.
+  await page.keyboard.press("Shift+1");
+  await page.addStyleTag({ content: "[data-horse-label] * { pointer-events: auto !important }" }); // names take no clicks; let the hit test see them
+  for (const n of ["Calandagan", "Masquerade Ball", "Croix du Nord"]) {
+    await expect
+      .poll(async () => {
+        const tag = (await page.locator("[data-horse-label]").getByText(n).boundingBox())!;
+        return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[data-horse-label]"), [tag.x + 4, tag.y + tag.height / 2]);
+      }, n)
+      .toBe(true);
+  }
 });

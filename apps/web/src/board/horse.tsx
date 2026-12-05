@@ -93,6 +93,24 @@ function HorseToken({ shape }: { shape: HorseShape }) {
   const editor = useEditor();
   const settings = useValue("horse settings", () => horseSettings(editor), [editor]);
   const field = useValue("field size", () => pageHorses(editor).length, [editor]);
+  const p = shape.props;
+  const c = colorsOf(p, settings.numberScheme, field);
+  const k = p.size / SIZE;
+  return (
+    <HTMLContainer>
+      <div
+        data-horse={p.number}
+        className="grid place-items-center rounded-full font-number font-bold leading-none tracking-tighter"
+        style={{ width: p.size, height: p.size, background: c.bg, color: c.fg, border: `${k}px solid ${c.edge}`, fontSize: 5 * k, boxShadow: `0 ${k / 2}px ${k}px rgb(0 0 0 / .4)` }}
+      >
+        {p.number}
+      </div>
+    </HTMLContainer>
+  );
+}
+
+function HorseLabel({ shape, settings }: { shape: HorseShape; settings: HorseSettings }) {
+  const editor = useEditor();
   const near = useValue(
     "horse hovered",
     () => {
@@ -105,42 +123,47 @@ function HorseToken({ shape }: { shape: HorseShape }) {
     },
     [editor, shape.id],
   );
+  const at = useValue("horse at", () => editor.getShapePageBounds(shape.id), [editor, shape.id]);
   const p = shape.props;
-  const c = colorsOf(p, settings.numberScheme, field);
   const name = settings.showName && p.name;
   const jockey = settings.showJockey && p.jockey;
-  const showLabel = (name || jockey) && (settings.labels === "on" || (settings.labels === "hover" && near));
+  if (!at || !(name || jockey) || !(settings.labels === "on" || (settings.labels === "hover" && near))) return null;
   const flag = (code: string) => settings.showFlags && <Flag code={code} />;
   const k = p.size / SIZE;
   return (
-    <HTMLContainer>
+    <div data-horse-label={p.number} className="absolute" style={{ left: at.minX, top: at.minY, width: p.size, height: p.size }}>
       <div
-        data-horse={p.number}
-        className="grid place-items-center rounded-full font-number font-bold leading-none tracking-tighter"
-        style={{ width: p.size, height: p.size, background: c.bg, color: c.fg, border: `${k}px solid ${c.edge}`, fontSize: 5 * k, boxShadow: `0 ${k / 2}px ${k}px rgb(0 0 0 / .4)` }}
+        className={`absolute grid gap-0.5 whitespace-nowrap text-navy ${SIDE_STYLE[settings.side].className}`}
+        style={{ ...SIDE_STYLE[settings.side].style(p.size), fontSize: 6 * k * settings.labelSize, textShadow: OUTLINE }}
       >
-        {p.number}
+        {name && (
+          <span className="flex items-center gap-[0.25em] font-display text-[1em] leading-tight font-bold">
+            {flag(p.horseCountry)}
+            {name}
+          </span>
+        )}
+        {jockey && (
+          <span className="flex items-center gap-[0.25em] font-display text-[0.75em] leading-tight">
+            {flag(p.jockeyCountry)}
+            {jockey}
+          </span>
+        )}
       </div>
-      {showLabel && (
-        <div
-          className={`pointer-events-none absolute grid gap-0.5 whitespace-nowrap text-navy ${SIDE_STYLE[settings.side].className}`}
-          style={{ ...SIDE_STYLE[settings.side].style(p.size), fontSize: 6 * k * settings.labelSize, textShadow: OUTLINE }}
-        >
-          {name && (
-            <span className="flex items-center gap-[0.25em] font-display text-[1em] leading-tight font-bold">
-              {flag(p.horseCountry)}
-              {name}
-            </span>
-          )}
-          {jockey && (
-            <span className="flex items-center gap-[0.25em] font-display text-[0.75em] leading-tight">
-              {flag(p.jockeyCountry)}
-              {jockey}
-            </span>
-          )}
-        </div>
-      )}
-    </HTMLContainer>
+    </div>
+  );
+}
+
+/** Every horse's name and jockey, in a layer of their own above all shapes, so no other horse's disc covers them. */
+export function HorseLabels() {
+  const editor = useEditor();
+  const settings = useValue("horse settings", () => horseSettings(editor), [editor]);
+  const horses = useValue("page horses", () => pageHorses(editor), [editor]);
+  return (
+    <div className="pointer-events-none absolute top-0 left-0 z-[100000]">
+      {horses.map((h) => (
+        <HorseLabel key={h.id} shape={h} settings={settings} />
+      ))}
+    </div>
   );
 }
 
