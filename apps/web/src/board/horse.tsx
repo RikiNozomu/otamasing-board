@@ -3,7 +3,7 @@ import { type CompactRace, compactFile, NATIONS, NUMBER_SCHEMES, type NumberSche
 import { type ChangeEvent, type CSSProperties, type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { atom, Box, Circle2d, type Editor, HTMLContainer, ShapeUtil, T, type TLShape, TldrawUiIcon, useEditor, useReadonly, useValue, Vec } from "tldraw";
 import { Button, Field, Input } from "../components/ui";
-import { horseScale, MAX_HORSE_SIZE, pageCourse, placeCourse, STAGGER, STALL, startGate } from "./course";
+import { HORSE_PX, horseScale, MAX_HORSE_SIZE, pageCourse, placeCourse, setHorseSize, STAGGER, STALL, startGate } from "./course";
 import { FLAGS } from "./flags";
 
 declare module "tldraw" {
@@ -20,7 +20,7 @@ export type HorseShape = TLShape<"horse">;
 type HorseProps = HorseShape["props"];
 
 /** Token size in page pixels at 1x: about a horse's width at the board's scale. Each horse keeps its own `size`. */
-const SIZE = 9;
+const SIZE = HORSE_PX;
 
 export type LabelMode = "on" | "off" | "hover";
 const LABEL_TH: Record<LabelMode, string> = { on: "แสดงตลอด", hover: "เมื่อชี้/เลือก", off: "ซ่อน" };
@@ -208,7 +208,7 @@ function stalls(editor: Editor, count: number): Vec[] {
 export function importRace(editor: Editor, race: CompactRace) {
   const venue = venueByName(race.course);
   if (!pageCourse(editor) && venue && race.surface && race.distanceM && venue.tracks.some((t) => t.surface === race.surface))
-    placeCourse(editor, { venue: venue.id, surface: race.surface, distance: race.distanceM });
+    placeCourse(editor, { venue: venue.id, surface: race.surface, distance: race.distanceM, name: race.name });
   editor.markHistoryStoppingPoint("import horses");
   const runners = [...race.runners].sort((a, b) => a.number - b.number);
   const at = stalls(editor, Math.max(0, ...runners.map((r) => r.number)));
@@ -395,18 +395,8 @@ function HorsePanel() {
   };
   /** Resize every horse on the page round its own centre, and set the size for new ones. */
   function resize(horseSize: number) {
-    const page = editor.getCurrentPage();
-    const size = SIZE * horseSize;
     editor.markHistoryStoppingPoint("horse size");
-    editor.run(
-      () => {
-        editor.updatePage({ id: page.id, meta: { ...page.meta, horseSize } });
-        editor.updateShapes(
-          pageHorses(editor).map((h) => ({ id: h.id, type: "horse" as const, x: h.x + (h.props.size - size) / 2, y: h.y + (h.props.size - size) / 2, props: { size } })),
-        );
-      },
-      { ignoreShapeLock: true },
-    );
+    setHorseSize(editor, horseSize);
   }
   function add() {
     const number = Math.max(0, ...horses.map((h) => h.props.number)) + 1;

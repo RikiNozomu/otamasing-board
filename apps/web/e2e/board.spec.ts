@@ -140,7 +140,7 @@ test("the style panel colours, locks and orders shapes, and others see the colou
   await expect(unlock).toHaveCount(0);
 });
 
-test("a course goes on the page from a race preset, and turning the board turns it for everyone", async ({ browser, isMobile }) => {
+test("a course goes on the page from a race preset for everyone, and its parts switch off and on", async ({ browser, isMobile }) => {
   test.skip(isMobile, "the desktop run covers the course bar");
   const owner = await newUser(browser);
   const guest = await newUser(browser);
@@ -156,34 +156,16 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await expect(picker.getByLabel("ระยะ")).toHaveValue("turf:2400");
   await picker.getByRole("button", { name: "วางสนาม" }).click();
   for (const page of [owner.page, guest.page]) {
-    await expect(page.locator(".tl-shape").getByText("ปล่อยตัว 2400")).toBeAttached();
+    await expect(page.locator(".tl-shape").getByText("ปล่อยตัว", { exact: true })).toBeAttached();
+    await expect(page.locator(".tl-shape").getByText("Japan Cup", { exact: true })).toBeAttached(); // the race's name in the infield
     await expect(page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." })).toBeVisible();
   }
   await expect(owner.page.getByRole("button", { name: /ปลดล็อกทั้งหมด/ })).toHaveCount(0); // the course is not "locked by someone"
 
-  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
-  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
-  await guest.page.getByRole("button", { name: "ตั้งตรง (30°)" }).click();
-  await expect(owner.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
-
-  // Shift + Space, then drag: turn freely round the middle of the course.
-  const box = (await owner.page.getByTestId("board").boundingBox())!;
-  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-  await owner.page.mouse.move(cx + 200, cy);
-  await owner.page.keyboard.down("Shift");
-  await owner.page.keyboard.down("Space");
-  await owner.page.mouse.down();
-  await owner.page.mouse.move(cx, cy + 200, { steps: 6 });
-  await owner.page.mouse.up();
-  await owner.page.keyboard.up("Space");
-  await owner.page.keyboard.up("Shift");
-  await expect(guest.page.getByRole("button", { name: /ตั้งตรง \((8\d|9\d)°\)/ })).toBeVisible();
-  await expect(owner.page.locator(".tl-shape")).toHaveCount(1); // the drag drew nothing
-  await owner.page.keyboard.press("ControlOrMeta+z"); // one drag, one undo
-  await expect(guest.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
+  await expect(owner.page.getByRole("button", { name: /หมุนกระดาน/ })).toHaveCount(0); // turning the board was taken out
 
   await owner.page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." }).click();
-  await picker.getByLabel("สนาม").selectOption("nakayama");
+  await picker.getByLabel(/^สนาม/).selectOption("nakayama");
   // Only the races the venue runs are offered, with the loop where it has two.
   await expect(picker.getByLabel("ระยะ").locator("option", { hasText: "หญ้า 2400 ม." })).toHaveCount(0);
   await picker.getByLabel("ระยะ").selectOption({ label: "หญ้า 2500 ม. วงใน" });
@@ -195,13 +177,19 @@ test("a course goes on the page from a race preset, and turning the board turns 
   await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
   await expect(guest.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" })).toBeVisible();
 
-  // Hiding the unused loops leaves just the outer turf loop (2600 starts on it, no chute).
-  const bands = guest.page.locator('.tl-shape[data-shape-type="course"] g[opacity] > path');
-  await expect.poll(() => bands.count()).toBeGreaterThan(2);
+  // Each part of the map switches off and on at once, for everyone.
+  const course = guest.page.locator('.tl-shape[data-shape-type="course"]');
   await owner.page.getByRole("button", { name: "Nakayama · หญ้า 2600 ม. วงนอก" }).click();
-  await picker.getByLabel("ซ่อนลู่และชูตที่เรซนี้ไม่ได้ใช้").check();
-  await picker.getByRole("button", { name: "เปลี่ยนสนาม" }).click();
-  await expect(bands).toHaveCount(1);
+  await expect(course.getByText("เส้นชัย", { exact: true })).toBeAttached();
+  await picker.getByLabel("เส้นชัย").uncheck();
+  await expect(course.getByText("เส้นชัย", { exact: true })).toHaveCount(0);
+  await expect(course.locator("path[marker-end]")).toHaveCount(1);
+  await picker.getByLabel("เส้นเหลือง").uncheck();
+  await expect(course.locator("path[marker-end]")).toHaveCount(0);
+  await picker.getByLabel("ข้อความกลางสนาม").uncheck();
+  await expect(course.getByText("Nakayama", { exact: true })).toHaveCount(0);
+  await picker.getByLabel("ข้อความกลางสนาม").check();
+  await expect(course.getByText("Nakayama", { exact: true })).toBeAttached();
 });
 
 const RACE_FILE = {
@@ -287,9 +275,9 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   const tag = (await owner.page.locator(".tl-shape").getByText("Masquerade Ball").boundingBox())!;
   expect(tag.x + tag.width).toBeLessThan(disc.x);
   await panel.getByLabel(/ขนาดป้ายชื่อ/).fill("200");
-  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "24px");
-  // Horses start at twice their to-scale size; one slider resizes every horse on the page, labels with them.
-  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "18px");
+  await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "120px");
+  // Placing the race's course makes the horses ten times to scale (four fill the band); one slider resizes every horse on the page, labels with them.
+  await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "90px");
   await panel.getByLabel(/ขนาดม้า/).fill("100");
   await expect(guest.page.locator('[data-horse="1"]')).toHaveCSS("width", "9px");
   await expect(guest.page.locator(".tl-shape").getByText("Masquerade Ball")).toHaveCSS("font-size", "12px");
@@ -298,14 +286,8 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("off");
   await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
 
-  // Turning the board moves the horses with it but keeps them upright (the shape's transform has no rotation).
+  // Turning a selection of horses moves them round but keeps them upright (the shape's transform has no rotation).
   const transform = () => owner.page.locator('.tl-shape:has([data-horse="3"])').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform));
-  const before = await transform();
-  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
-  await expect(guest.page.getByRole("button", { name: "ตั้งตรง (15°)" })).toHaveCount(0); // a viewer has no turn buttons
-  await expect.poll(async () => (await transform()).e).not.toBe(before.e);
-  expect((await transform()).b).toBe(0);
-  // So does turning a selection of horses.
   const turned = await transform();
   await owner.page.keyboard.press("ControlOrMeta+a");
   await owner.page.keyboard.press("Shift+Period");
@@ -346,7 +328,7 @@ test("the horse panel scrolls down to its add button with a full field", async (
   await expect(list).toHaveCount(17);
 });
 
-test("horses grow up to ten times to scale, and a horse the coach points at or selects shows its name on the presentation", async ({ browser, isMobile }) => {
+test("horses grow up to fifty times to scale, and a horse the coach points at or selects shows its name on the presentation", async ({ browser, isMobile }) => {
   test.skip(isMobile, "the desktop run covers the presentation");
   const { page } = await newUser(browser);
   const roomId = await createRoom(page, "Pointing");
@@ -356,8 +338,9 @@ test("horses grow up to ten times to scale, and a horse the coach points at or s
   await panel.getByLabel("นำเข้าจาก compact JSON").setInputFiles(RACE_FILE);
   await panel.getByLabel("เรซในไฟล์").selectOption({ label: "Tokyo · Japan Cup (3 ตัว)" });
   await panel.getByRole("button", { name: "นำเข้า (แทนม้าเดิม)" }).click();
-  await panel.getByLabel(/ขนาดม้า/).fill("1000");
-  await expect(page.locator('[data-horse="1"]')).toHaveCSS("width", "90px");
+  await panel.getByLabel(/ขนาดม้า/).fill("5000");
+  await expect(page.getByText("ขนาดม้า 5000%")).toBeVisible();
+  await expect(page.locator('[data-horse="1"]')).toHaveCSS("width", "450px");
   await panel.getByLabel(/ขนาดม้า/).fill("300");
   await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("hover");
   await page.getByRole("button", { name: "ม้า", exact: true }).click();

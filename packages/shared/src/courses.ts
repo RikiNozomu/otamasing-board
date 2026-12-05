@@ -193,7 +193,7 @@ export function loopSpot(track: Track, s: number) {
   return along(loop, at, (wrap(s, track.length) * at[at.length - 1]!) / track.length);
 }
 
-/** Where things are on a race of `distance` over `track`: its path, start, post and a mark every `every` metres. */
+/** Where things are on a race of `distance` over `track`: its path, start, post, a mark every `every` metres, and the spot any metres from the post. */
 export function raceLayout(track: Track, distance: number, every = 200) {
   const loop = closed(track.line);
   const at = lengths(loop);
@@ -221,7 +221,7 @@ export function raceLayout(track: Track, distance: number, every = 200) {
   const spotAt = (remaining: number) => (remaining <= loopRun ? onLoop(-remaining) : onChute(remaining - loopRun));
   const marks: { remaining: number; spot: Spot }[] = [];
   for (let r = every; r < distance; r += every) marks.push({ remaining: r, spot: spotAt(r) });
-  return { path, start: spotAt(distance), post: onLoop(0), marks };
+  return { path, start: spotAt(distance), post: onLoop(0), marks, spotAt };
 }
 
 /** Metres round a start or post label, and across a distance mark's label, that another label would run into. */
