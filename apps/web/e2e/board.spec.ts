@@ -346,7 +346,7 @@ test("the horse panel scrolls down to its add button with a full field", async (
   await expect(list).toHaveCount(17);
 });
 
-test("horses grow up to ten times to scale, and a horse the coach points at or selects shows its name on the presentation", async ({ browser, isMobile }) => {
+test("horses grow up to fifty times to scale, and a horse the coach points at or selects shows its name on the presentation", async ({ browser, isMobile }) => {
   test.skip(isMobile, "the desktop run covers the presentation");
   const { page } = await newUser(browser);
   const roomId = await createRoom(page, "Pointing");
@@ -356,8 +356,9 @@ test("horses grow up to ten times to scale, and a horse the coach points at or s
   await panel.getByLabel("นำเข้าจาก compact JSON").setInputFiles(RACE_FILE);
   await panel.getByLabel("เรซในไฟล์").selectOption({ label: "Tokyo · Japan Cup (3 ตัว)" });
   await panel.getByRole("button", { name: "นำเข้า (แทนม้าเดิม)" }).click();
-  await panel.getByLabel(/ขนาดม้า/).fill("1000");
-  await expect(page.locator('[data-horse="1"]')).toHaveCSS("width", "90px");
+  await panel.getByLabel(/ขนาดม้า/).fill("5000");
+  await expect(page.getByText("ขนาดม้า 5000%")).toBeVisible();
+  await expect(page.locator('[data-horse="1"]')).toHaveCSS("width", "450px");
   await panel.getByLabel(/ขนาดม้า/).fill("300");
   await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("hover");
   await page.getByRole("button", { name: "ม้า", exact: true }).click();
