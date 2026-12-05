@@ -52,7 +52,7 @@ export type CourseShape = TLShape<"course">;
 /** Pixels per metre on the board: big enough that horse tokens at their real spacing fit across a track. `K` scales lines and labels. */
 const SCALE = 8;
 const K = SCALE / 2;
-export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ทราย" };
+export const SURFACE_TH: Record<Surface, string> = { Turf: "หญ้า", Dirt: "ดิน" };
 const BAND: Record<Surface, string> = { Turf: "#2E9E5B", Dirt: "#C8A15A" };
 /**
  * Page pixels between two stalls at the gate (1.25 m), whatever the horses' size; tracks are drawn at their real width and a
