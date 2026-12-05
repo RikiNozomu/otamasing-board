@@ -369,13 +369,14 @@ export function startGate(editor: Editor, count: number): Vec[] | undefined {
 
 /**
  * Turn everything on the page by `delta` radians round the middle of the course (or of everything, without one),
- * so the course and what is drawn on it stay together.
+ * so the course and what is drawn on it stay together. Turning the board was taken out (Nopphorn, 2026-12-05); this
+ * only sets boards turned before that upright again.
  */
-export function rotateBoard(editor: Editor, delta: number, mark = true) {
+function rotateBoard(editor: Editor, delta: number) {
   // The presentation frame stays square to the screen it stands for.
   const shapes = editor.getCurrentPageShapes().filter((s) => s.parentId === editor.getCurrentPageId() && s.type !== "screen");
   if (!shapes.length) return;
-  if (mark) editor.markHistoryStoppingPoint("rotate board");
+  editor.markHistoryStoppingPoint("rotate board");
   editor.run(
     () => {
       // Horses stay upright on their own (HorseShapeUtil.onBeforeUpdate).
@@ -389,70 +390,13 @@ const boardCenter = (editor: Editor) => {
   return (course ? editor.getShapePageBounds(course) : editor.getCurrentPageBounds())?.center ?? new Vec();
 };
 
-/**
- * Shift + Space, then drag: turn the board freely, like turning the canvas in a drawing app. One drag is one undo
- * step. Returns the cleanup.
- */
-export function rotateByDrag(editor: Editor) {
-  const container = editor.getContainer();
-  let held = false;
-  let last: number | null = null;
-  const angle = (e: PointerEvent) => Vec.Angle(boardCenter(editor), editor.screenToPage({ x: e.clientX, y: e.clientY }));
-  const setHeld = (on: boolean) => {
-    held = on && !editor.getIsReadonly();
-    container.style.cursor = held ? "grab" : "";
-  };
-  const keys = (e: KeyboardEvent) => {
-    if (e.code !== "Space") return;
-    if (e.type === "keyup") return setHeld(false);
-    if (!e.shiftKey || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
-    e.stopPropagation(); // not tldraw's Space = hand tool
-    e.preventDefault();
-    setHeld(true);
-  };
-  const down = (e: PointerEvent) => {
-    if (!held) return;
-    e.stopPropagation(); // not a click on the board
-    editor.markHistoryStoppingPoint("rotate board");
-    last = angle(e);
-  };
-  const move = (e: PointerEvent) => {
-    if (last === null) return;
-    e.stopPropagation();
-    const now = angle(e);
-    rotateBoard(editor, now - last, false);
-    last = now;
-  };
-  const up = () => {
-    last = null;
-  };
-  const blur = () => (setHeld(false), up());
-  window.addEventListener("keydown", keys, true);
-  window.addEventListener("keyup", keys, true);
-  window.addEventListener("blur", blur);
-  container.addEventListener("pointerdown", down, true);
-  window.addEventListener("pointermove", move, true);
-  window.addEventListener("pointerup", up, true);
-  return () => {
-    window.removeEventListener("keydown", keys, true);
-    window.removeEventListener("keyup", keys, true);
-    window.removeEventListener("blur", blur);
-    container.removeEventListener("pointerdown", down, true);
-    window.removeEventListener("pointermove", move, true);
-    window.removeEventListener("pointerup", up, true);
-  };
-}
 
-const STEP = Math.PI / 12; // 15°
-const btn = "grid size-10 cursor-pointer place-items-center text-ink hover:bg-band disabled:cursor-default disabled:opacity-30";
-
-/** Course and board turn, top middle: what the page shows, and (for editors) a picker and turn buttons. */
+/** The course, top middle: what the page shows, and (for editors) its picker; "ตั้งตรง" for a board turned in the past. */
 export function CourseBar() {
   const editor = useEditor();
   const readonly = useReadonly();
   const course = useValue("page course", () => pageCourse(editor), [editor]);
   const [open, setOpen] = useState(false);
-  const turn = (delta: number) => rotateBoard(editor, delta);
   const deg = course ? Math.round((((course.rotation * 180) / Math.PI) % 360 + 360) % 360) : 0;
 
   return (
@@ -470,14 +414,8 @@ export function CourseBar() {
         </button>
         {!readonly && (
           <>
-            <button type="button" className={btn} title="หมุนกระดานทวนเข็ม 15° (หมุนอิสระ: Shift + Space แล้วลาก)" aria-label="หมุนกระดานทวนเข็ม 15°" onClick={() => turn(-STEP)}>
-              <TldrawUiIcon icon="rotate-ccw" label="หมุนทวนเข็ม" small />
-            </button>
-            <button type="button" className={btn} title="หมุนกระดานตามเข็ม 15° (หมุนอิสระ: Shift + Space แล้วลาก)" aria-label="หมุนกระดานตามเข็ม 15°" onClick={() => turn(STEP)}>
-              <TldrawUiIcon icon="rotate-cw" label="หมุนตามเข็ม" small />
-            </button>
             {course && deg !== 0 && (
-              <button type="button" className="h-10 cursor-pointer px-3 text-sm text-ink hover:bg-band" onClick={() => turn(-course.rotation)}>
+              <button type="button" className="h-10 cursor-pointer px-3 text-sm text-ink hover:bg-band" onClick={() => rotateBoard(editor, -course.rotation)}>
                 ตั้งตรง ({deg}°)
               </button>
             )}

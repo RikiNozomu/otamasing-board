@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { atom, createUserId, type Editor, react, Tldraw, type TLUiOverrides, type TLUserPreferences, UserRecordType, unsafe__withoutCapture } from "tldraw";
 import "tldraw/tldraw.css";
 import { boardAssets } from "./assets";
-import { rotateByDrag } from "./course";
 import { guardScreen, ScreenTool, TvIcon } from "./screen";
 import { boardShapeUtils, stampNextColors } from "./shapes";
 import { type BoardStatus, syncBoard } from "./sync";
@@ -76,7 +75,6 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
         cameraOptions={CAMERA}
         onMount={(editor) => {
           const stopStamp = stampNextColors(editor);
-          const stopRotate = rotateByDrag(editor);
           const stopGuard = guardScreen(editor);
           const stopLaser = react("laser colour", () => paintLaser(editor, $user.get().color));
           const stopSync = syncBoard(editor, { roomId }, $user, { onStatus: setStatus, onAccess, onKicked, onError: setError, onColor: (userId = me.id, c) => {
@@ -87,7 +85,6 @@ export function Board({ roomId, me, onAccess, onKicked, onColor }: Props) {
             stopLaser();
             stopGuard();
             stopStamp();
-            stopRotate();
             stopSync();
           };
         }}

@@ -140,7 +140,7 @@ test("the style panel colours, locks and orders shapes, and others see the colou
   await expect(unlock).toHaveCount(0);
 });
 
-test("a course goes on the page from a race preset, and turning the board turns it for everyone", async ({ browser, isMobile }) => {
+test("a course goes on the page from a race preset for everyone, and its parts switch off and on", async ({ browser, isMobile }) => {
   test.skip(isMobile, "the desktop run covers the course bar");
   const owner = await newUser(browser);
   const guest = await newUser(browser);
@@ -162,26 +162,7 @@ test("a course goes on the page from a race preset, and turning the board turns 
   }
   await expect(owner.page.getByRole("button", { name: /ปลดล็อกทั้งหมด/ })).toHaveCount(0); // the course is not "locked by someone"
 
-  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
-  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
-  await guest.page.getByRole("button", { name: "ตั้งตรง (30°)" }).click();
-  await expect(owner.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
-
-  // Shift + Space, then drag: turn freely round the middle of the course.
-  const box = (await owner.page.getByTestId("board").boundingBox())!;
-  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-  await owner.page.mouse.move(cx + 200, cy);
-  await owner.page.keyboard.down("Shift");
-  await owner.page.keyboard.down("Space");
-  await owner.page.mouse.down();
-  await owner.page.mouse.move(cx, cy + 200, { steps: 6 });
-  await owner.page.mouse.up();
-  await owner.page.keyboard.up("Space");
-  await owner.page.keyboard.up("Shift");
-  await expect(guest.page.getByRole("button", { name: /ตั้งตรง \((8\d|9\d)°\)/ })).toBeVisible();
-  await expect(owner.page.locator(".tl-shape")).toHaveCount(1); // the drag drew nothing
-  await owner.page.keyboard.press("ControlOrMeta+z"); // one drag, one undo
-  await expect(guest.page.getByRole("button", { name: /ตั้งตรง/ })).toHaveCount(0);
+  await expect(owner.page.getByRole("button", { name: /หมุนกระดาน/ })).toHaveCount(0); // turning the board was taken out
 
   await owner.page.getByRole("button", { name: "Tokyo · หญ้า 2400 ม." }).click();
   await picker.getByLabel(/^สนาม/).selectOption("nakayama");
@@ -305,14 +286,8 @@ test("horses come in from a compact race file at the gate, take the page's numbe
   await panel.getByRole("combobox", { name: "ป้ายชื่อ" }).selectOption("off");
   await expect(guest.page.locator(".tl-shape").getByText("Calandagan")).toHaveCount(0);
 
-  // Turning the board moves the horses with it but keeps them upright (the shape's transform has no rotation).
+  // Turning a selection of horses moves them round but keeps them upright (the shape's transform has no rotation).
   const transform = () => owner.page.locator('.tl-shape:has([data-horse="3"])').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform));
-  const before = await transform();
-  await owner.page.getByRole("button", { name: "หมุนกระดานตามเข็ม 15°" }).click();
-  await expect(guest.page.getByRole("button", { name: "ตั้งตรง (15°)" })).toHaveCount(0); // a viewer has no turn buttons
-  await expect.poll(async () => (await transform()).e).not.toBe(before.e);
-  expect((await transform()).b).toBe(0);
-  // So does turning a selection of horses.
   const turned = await transform();
   await owner.page.keyboard.press("ControlOrMeta+a");
   await owner.page.keyboard.press("Shift+Period");
