@@ -42,7 +42,7 @@
   --radius-pill: 999px;
 
   /* Thai, English and Japanese in one family each (src/fonts/otamasing). */
-  --font-thai: "Otamasing Sans", "Kanit", sans-serif;
+  --font-thai: "Otamasing Sans", "Noto Sans Thai", sans-serif;
   --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
   --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
   --font-number: "IBM Plex Mono", ui-monospace, monospace;
@@ -91,7 +91,7 @@
 }
 
 @theme inline {
-  --font-sans: "Otamasing Sans", "Kanit", sans-serif;
+  --font-sans: "Otamasing Sans", "Noto Sans Thai", sans-serif;
   --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
   --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
   --font-number: "IBM Plex Mono", ui-monospace, monospace;
