@@ -2,7 +2,8 @@
  *
  *   "Otamasing Display"  Barlow Condensed + Noto Sans Thai (62.5% width) + M PLUS 1 (75% width)
  *                        weights 400-800. Headers, buttons, table heads, logo text.
- *   "Otamasing Sans"     Kanit (Thai + English) + M PLUS 1, weights 400-900. Body text.
+ *   "Otamasing Sans"     Baloo Thambi 2 (English; 900 = 800) + Noto Sans Thai + M PLUS 1,
+ *                        weights 400-900. Body text.
  *
  * Each family is split by unicode-range: the browser downloads the Latin file, and the
  * Thai file or Japanese slices only when the page has those characters. Every file of a
@@ -857,6 +858,14 @@
 }
 @font-face {
   font-family: "Otamasing Sans";
+  src: url("./web/OtamasingSansThai-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Otamasing Sans";
   src: url("./web/OtamasingSansJP-Regular.00.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
@@ -1013,6 +1022,14 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
+}
+@font-face {
+  font-family: "Otamasing Sans";
+  src: url("./web/OtamasingSansThai-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
 }
 @font-face {
   font-family: "Otamasing Sans";
@@ -1175,6 +1192,14 @@
 }
 @font-face {
   font-family: "Otamasing Sans";
+  src: url("./web/OtamasingSansThai-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Otamasing Sans";
   src: url("./web/OtamasingSansJP-SemiBold.00.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
@@ -1331,6 +1356,14 @@
   font-weight: 700;
   font-style: normal;
   font-display: swap;
+}
+@font-face {
+  font-family: "Otamasing Sans";
+  src: url("./web/OtamasingSansThai-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
 }
 @font-face {
   font-family: "Otamasing Sans";
@@ -1493,6 +1526,14 @@
 }
 @font-face {
   font-family: "Otamasing Sans";
+  src: url("./web/OtamasingSansThai-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Otamasing Sans";
   src: url("./web/OtamasingSansJP-ExtraBold.00.woff2") format("woff2");
   font-weight: 800;
   font-style: normal;
@@ -1649,6 +1690,14 @@
   font-weight: 900;
   font-style: normal;
   font-display: swap;
+}
+@font-face {
+  font-family: "Otamasing Sans";
+  src: url("./web/OtamasingSansThai-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
 }
 @font-face {
   font-family: "Otamasing Sans";
