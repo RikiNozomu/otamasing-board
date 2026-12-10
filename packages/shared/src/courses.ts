@@ -36,7 +36,7 @@ export interface Track {
 export interface Venue {
   id: string;
   name: string;
-  org: "JRA" | "NAR";
+  org: "JRA" | "NAR" | "HKJC";
   direction: "right" | "left";
   /** Every track edge around the venue, drawn as thin lines. */
   outline: Point[][];
@@ -66,6 +66,7 @@ const TRACK_WIDTH: Record<string, number> = {
   "funabashi/outer": 25, "funabashi/inner": 24, // the inner loop runs 24 m inside the outer on one wide track, so the bands meet
   "kawasaki/dirt": 25, "urawa/dirt": 20, "kanazawa/dirt": 20, "kochi/dirt": 24.5, "saga/dirt": 24,
   "morioka/dirt": 25, "morioka/turf": 25,
+  "sha-tin/turf": 30.5, "sha-tin/awt": 22.8, // HKJC
 };
 const DEFAULT_WIDTH: Record<Surface, number> = { Turf: 20, Dirt: 16 };
 export const trackWidth = (venue: Venue, track: Track) => TRACK_WIDTH[`${venue.id}/${track.id}`] ?? DEFAULT_WIDTH[track.surface];
@@ -94,7 +95,7 @@ export interface RacePreset {
   surface: Surface;
   distance: number;
 }
-/** The G1 and JpnI races at these venues, in calendar order. */
+/** The G1 and JpnI races at these venues (and the Hong Kong International Races), in calendar order. */
 export const RACE_PRESETS: RacePreset[] = [
   { name: "February Stakes", venue: "tokyo", surface: "Dirt", distance: 1600 },
   { name: "Kawasaki Kinen", venue: "kawasaki", surface: "Dirt", distance: 2100 },
@@ -125,6 +126,10 @@ export const RACE_PRESETS: RacePreset[] = [
   { name: "Champions Cup", venue: "chukyo", surface: "Dirt", distance: 1800 },
   { name: "Zen-Nippon Nisai Yushun", venue: "kawasaki", surface: "Dirt", distance: 1600 },
   { name: "Hanshin Juvenile Fillies", venue: "hanshin", surface: "Turf", distance: 1600 },
+  { name: "Hong Kong Vase", venue: "sha-tin", surface: "Turf", distance: 2400 },
+  { name: "Hong Kong Sprint", venue: "sha-tin", surface: "Turf", distance: 1200 },
+  { name: "Hong Kong Mile", venue: "sha-tin", surface: "Turf", distance: 1600 },
+  { name: "Hong Kong Cup", venue: "sha-tin", surface: "Turf", distance: 2000 },
   { name: "Asahi Hai Futurity Stakes", venue: "hanshin", surface: "Turf", distance: 1600 },
   { name: "Arima Kinen", venue: "nakayama", surface: "Turf", distance: 2500 },
   { name: "Tokyo Daishoten", venue: "ohi", surface: "Dirt", distance: 2000 },
