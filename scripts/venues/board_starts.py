@@ -28,6 +28,12 @@ def bend(which, frac, **kw): return {"kind": "bend", "which": which, "frac": fra
 def c(base, *distances, **kw): return {**base, "distances": list(distances), **kw}
 
 STARTS = {
+    # HKJC (racing.hkjc.com course information): turf races 1200-2400 m round the loop (the 1000 m straight course is not
+    # drawn), all weather 1200/1650/1800/2000 m. No pockets drawn: every start is on the loop.
+    "sha-tin": {
+        "turf": {"distances": [1200, 1400, 1600, 1800, 2000, 2200, 2400]},
+        "awt": {"distances": [1200, 1650, 1800, 2000]},
+    },
     # JRA: course_details/<venue>.html
     "tokyo": {
         "turf": {"distances": [1400, 1600, 1800, 2000, 2300, 2400, 2500, 2600, 3400], "chutes": [

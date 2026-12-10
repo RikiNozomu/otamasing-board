@@ -13,7 +13,7 @@ describe("courses", () => {
     expect(venueByName("Tokyo")?.id).toBe("tokyo");
     expect(venueByName("Oi")?.id).toBe("ohi");
     expect(venueByName("Kyoto Racecourse")?.id).toBe("kyoto");
-    expect(venueByName("Sha Tin")).toBeUndefined();
+    expect(venueByName("Nowhere Downs")).toBeUndefined();
   });
   it("knows each track's real width, with a default where none is published", () => {
     const kyoto = venueById("kyoto")!;
@@ -24,6 +24,8 @@ describe("courses", () => {
   it("picks the inner or outer course by distance", () => {
     expect(trackFor(venueById("nakayama")!, "Turf", 2500)!.id).toBe("turf-inner"); // Arima Kinen
     expect(trackFor(venueById("hanshin")!, "Turf", 1600)!.id).toBe("turf-outer"); // Oka Sho
+    expect(venueByName("Sha Tin")!.id).toBe("sha-tin"); // Hong Kong, as the HKJC race card writes it
+    expect(trackFor(venueByName("Sha Tin")!, "Turf", 2400)!.id).toBe("turf");
   });
 
   it("draws a race path as long as the race, with a mark every 200 m", () => {

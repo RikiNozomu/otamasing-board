@@ -492,7 +492,7 @@ function CoursePicker({ current, onDone }: { current?: CourseShape["props"]; onD
       </Field>
       <Field label="สนาม">
         <select className={select} value={venueId} onChange={(e) => setVenueId(e.currentTarget.value)}>
-          {(["JRA", "NAR"] as const).map((org) => (
+          {(["JRA", "NAR", "HKJC"] as const).map((org) => (
             <optgroup key={org} label={org}>
               {VENUES.filter((v) => v.org === org).map((v) => (
                 <option key={v.id} value={v.id}>
