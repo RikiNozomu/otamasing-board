@@ -1,4 +1,4 @@
-// โอตะม้าซิ่ง Board data model. Live board state sits in Redis; Postgres keeps everything else.
+// สนทนาม้าซิ่ง Board data model. Live board state sits in Redis; Postgres keeps everything else.
 
 generator client {
   provider            = "prisma-client"

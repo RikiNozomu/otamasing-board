@@ -39,10 +39,10 @@ test("change the display name and the profile picture", async ({ page }) => {
   await signUp(page, uniqueName());
   await page.getByRole("link", { name: "ตั้งค่าโปรไฟล์" }).click();
 
-  await page.getByLabel("ชื่อที่แสดง").fill("โค้ชโอตะ");
+  await page.getByLabel("ชื่อที่แสดง").fill("โค้ชสนทนา");
   await page.getByRole("button", { name: "บันทึก" }).click();
   await expect(page.getByRole("status")).toHaveText("บันทึกแล้ว");
-  await expect(page.locator("header")).toContainText("โค้ชโอตะ");
+  await expect(page.locator("header")).toContainText("โค้ชสนทนา");
 
   // A 40×20 PNG: the page crops it square and uploads WebP.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJ0lEQVR4nGPkYs1mGAjANCC2jlo8avGoxaMWj1o8avGoxaMWDwgAAEbCAKJHcAmpAAAAAElFTkSuQmCC", "base64");

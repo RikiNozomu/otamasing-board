@@ -1,4 +1,4 @@
-# โอตะม้าซิ่ง Board
+# สนทนาม้าซิ่ง Board
 
 A shared board for planning horse races, like a football coach's tactics board: many people draw on it at once. Plan: https://claude.ai/artifact/EpsZ8gpe4i6JxRm3MCTgRf
 

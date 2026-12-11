@@ -92,7 +92,7 @@ const TV_BAND = 46;
 const TV_HORSES = 10;
 const NAVY = "#0A056B";
 const YELLOW = "#FFED0D";
-const FONT = "'Otamasing Display', 'Arial Narrow', sans-serif";
+const FONT = "'Talkmazing Display', 'Arial Narrow', sans-serif";
 
 /** The middle of a track's loop. */
 const middle = (track: Track) => track.line.reduce(([sx, sy], [x, y]) => [sx + x / track.line.length, sy + y / track.line.length], [0, 0]) as [number, number];

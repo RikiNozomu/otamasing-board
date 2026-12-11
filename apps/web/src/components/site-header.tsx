@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useAuth } from "../lib/auth";
 import { Avatar } from "./ui";
 
-/** The shared โอตะม้าซิ่ง top bar (design-system SiteHeader): wordmark left, account right. */
+/** The shared สนทนาม้าซิ่ง top bar (design-system SiteHeader): wordmark left, account right. */
 export function SiteHeader() {
   const { me, logout } = useAuth();
   const link = "whitespace-nowrap text-white no-underline hover:text-white hover:underline";
@@ -11,7 +11,7 @@ export function SiteHeader() {
     <header className="bg-navy px-6 py-4 text-white">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-2">
         <Link to="/" className={`font-display text-[20px] font-bold uppercase tracking-[0.025em] md:text-2xl ${link} hover:no-underline`}>
-          โอตะม้าซิ่ง Board
+          สนทนาม้าซิ่ง Board
         </Link>
         {me && (
           <div className="ml-auto flex items-center gap-3 text-sm sm:gap-4">

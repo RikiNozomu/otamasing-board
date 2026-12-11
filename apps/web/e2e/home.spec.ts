@@ -7,5 +7,5 @@ test("the api answers healthy", async ({ request }) => {
 test("unknown paths fall back to the web app, which asks for sign-in", async ({ page }) => {
   await page.goto("/rooms/anything");
   await expect(page).toHaveURL(/\/login\?next=%2Frooms%2Fanything$/);
-  await expect(page.getByRole("link", { name: "โอตะม้าซิ่ง Board" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "สนทนาม้าซิ่ง Board" })).toBeVisible();
 });
