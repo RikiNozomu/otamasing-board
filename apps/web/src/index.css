@@ -1,12 +1,12 @@
 @import "tailwindcss";
-@import "./fonts/otamasing/otamasing-fonts.css";
+@import "./fonts/talkmazing/talkmazing-fonts.css";
 /* Horse numbers (saddle cloths), Latin digits only. */
 @import "@fontsource/ibm-plex-mono/latin-700.css";
 
 /* Dark mode follows <html data-theme="dark">, set before first paint (not offered yet). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* โอตะม้าซิ่ง design tokens (design-system/tokens.json). Paper (light) is the default theme. */
+/* สนทนาม้าซิ่ง design tokens (design-system/tokens.json). Paper (light) is the default theme. */
 :root {
   --brand-navy: #0A056B;
   --brand-royal: #01177D;
@@ -41,10 +41,10 @@
   --radius-sm: 4px;
   --radius-pill: 999px;
 
-  /* Thai, English and Japanese in one family each (src/fonts/otamasing). */
-  --font-thai: "Otamasing Sans", "Noto Sans Thai", sans-serif;
-  --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
-  --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
+  /* Thai, English and Japanese in one family each (src/fonts/talkmazing). */
+  --font-thai: "Talkmazing Sans", "Noto Sans Thai", sans-serif;
+  --font-display: "Talkmazing Display", "Arial Narrow", sans-serif;
+  --font-jp: "Talkmazing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
   --font-number: "IBM Plex Mono", ui-monospace, monospace;
 
   /* shadcn/ui roles, mapped onto the brand tokens. Square corners everywhere (design system: radius-none). */
@@ -91,9 +91,9 @@
 }
 
 @theme inline {
-  --font-sans: "Otamasing Sans", "Noto Sans Thai", sans-serif;
-  --font-display: "Otamasing Display", "Arial Narrow", sans-serif;
-  --font-jp: "Otamasing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-sans: "Talkmazing Sans", "Noto Sans Thai", sans-serif;
+  --font-display: "Talkmazing Display", "Arial Narrow", sans-serif;
+  --font-jp: "Talkmazing Sans", "Hiragino Sans", "Yu Gothic", sans-serif;
   --font-number: "IBM Plex Mono", ui-monospace, monospace;
 
   --color-background: var(--background);

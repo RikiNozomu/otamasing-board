@@ -3,7 +3,7 @@ import { initial } from "./ui";
 
 describe("initial", () => {
   it.each([
-    ["โค้ชโอตะ", "ค้"],
+    ["โค้ชสนทนา", "ค้"],
     ["นพ", "น"],
     ["admin", "A"],
     ["  ", "?"],

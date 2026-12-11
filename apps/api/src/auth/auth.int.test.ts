@@ -50,11 +50,11 @@ describe("accounts", () => {
     const agent = await signedUp(app, "nop", "password1");
     const other = request.agent(app.getHttpServer());
     await other.post("/api/auth/login").send({ username: "nop", password: "password1" }).expect(200);
-    await agent.patch("/api/me").send({ displayName: "  โอตะ  " }).expect(200);
+    await agent.patch("/api/me").send({ displayName: "  สนทนา  " }).expect(200);
     await agent.put("/api/me/password").send({ current: "nope", next: "password2" }).expect(401);
     await agent.put("/api/me/password").send({ current: "password1", next: "password2" }).expect(204);
     // This browser stays in; the other one is signed out.
-    expect((await agent.get("/api/me").expect(200)).body.displayName).toBe("โอตะ");
+    expect((await agent.get("/api/me").expect(200)).body.displayName).toBe("สนทนา");
     await other.get("/api/me").expect(401);
   });
 
